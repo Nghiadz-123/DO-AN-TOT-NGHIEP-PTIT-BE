@@ -90,11 +90,16 @@ DATABASES = {
 
 AUTH_USER_MODEL = 'accounts.User'
 
+# Chính sách mật khẩu: >= 8 ký tự, có chữ in hoa + chữ số + ký tự đặc biệt, không giống tên tài khoản (email),
+# không trùng mật khẩu đã dùng trong 30 ngày. Thứ tự = thứ tự thông báo lỗi (frontend hiện lỗi đầu tiên).
 AUTH_PASSWORD_VALIDATORS = [
+    {'NAME': 'apps.accounts.validators.MinimumLengthValidator', 'OPTIONS': {'min_length': 8}},
+    {'NAME': 'apps.accounts.validators.PasswordComplexityValidator'},
+    {'NAME': 'apps.accounts.validators.UsernameNotInPasswordValidator'},
     {'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator'},
-    {'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator'},
     {'NAME': 'django.contrib.auth.password_validation.CommonPasswordValidator'},
     {'NAME': 'django.contrib.auth.password_validation.NumericPasswordValidator'},
+    {'NAME': 'apps.accounts.validators.PasswordHistoryValidator', 'OPTIONS': {'days': 30}},
 ]
 
 LANGUAGE_CODE = 'vi'

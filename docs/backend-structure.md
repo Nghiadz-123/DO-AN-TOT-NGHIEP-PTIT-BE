@@ -123,6 +123,11 @@ Quản lý User (custom user model, có `role`: candidate / employer / admin), �
 
 - `managers.py`: custom UserManager (tạo user/superuser bằng email).
 - `services.py`: đăng ký (tạo User và profile tương ứng theo role), reset mật khẩu.
+- `validators.py`: chính sách mật khẩu, khai báo trong `AUTH_PASSWORD_VALIDATORS` nên áp dụng cho đăng ký, đổi mật khẩu, Django Admin, `createsuperuser`:
+  - tối thiểu 8 ký tự; có ít nhất một chữ in hoa, một chữ số và một ký tự đặc biệt (dấu câu / ký hiệu, dấu cách không tính);
+  - không giống hoặc chứa tên tài khoản = phần trước `@` của email (không phân biệt hoa thường, bỏ dấu chấm / gạch);
+  - không trùng mật khẩu đã dùng trong 30 ngày (mật khẩu hiện tại + mật khẩu cũ bị thay trong 30 ngày). Mỗi lần đổi, mật khẩu cũ (đã băm) được lưu vào bảng `password_history` (model `PasswordHistory`); bản ghi quá 30 ngày bị xóa ở lần đổi kế tiếp.
+  - Vẫn giữ 3 validator có sẵn của Django: quá giống họ tên / email, quá phổ biến, toàn chữ số. Frontend kiểm tra trước cùng quy tắc ở `src/utils/passwordPolicy.js` (trừ lịch sử 30 ngày).
 
 ### `candidates/` — Ứng viên
 

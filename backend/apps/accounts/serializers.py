@@ -1,4 +1,5 @@
 from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError as DjangoValidationError
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
@@ -68,5 +69,8 @@ class ChangePasswordSerializer(serializers.Serializer):
     def validate(self, attrs):
         if attrs['current_password'] == attrs['new_password']:
             raise serializers.ValidationError({'new_password': 'Mật khẩu mới phải khác mật khẩu hiện tại.'})
-        validate_password(attrs['new_password'], user=self.context['request'].user)
+        try:
+            validate_password(attrs['new_password'], user=self.context['request'].user)
+        except DjangoValidationError as exc:  # gắn lỗi vào new_password thay vì non_field_errors
+            raise serializers.ValidationError({'new_password': list(exc.messages)}) from exc
         return attrs

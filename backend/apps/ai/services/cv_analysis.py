@@ -69,7 +69,6 @@ def score_cv(cv) -> CVAnalysis:
     with ThreadPoolExecutor(max_workers=2) as pool:
         profile_job = pool.submit(_parse_profile, cv) if need_profile else None
         score = _score(cv)
-
     analysis.score_total = score['total']
     analysis.score_breakdown = score['breakdown']
     analysis.strengths = score['strengths']
@@ -97,7 +96,8 @@ def delete_cv_data(cv) -> None:
 def _parse_profile(cv) -> dict:
     result = factory.get_llm().generate_json(prompts.PARSE_CV_SYSTEM, cv_prompt_text(cv))
     logger.info('[AI] Bóc tách hồ sơ CV %s bằng %s', cv.pk, result.model)
-    return schemas.normalize_cv_profile(result.data)
+    cleaned = schemas.normalize_cv_profile(result.data)
+    return cleaned
 
 
 def _score(cv) -> dict:

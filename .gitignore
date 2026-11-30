@@ -24,4 +24,4 @@ backend/staticfiles/
 .DS_Store
 
 docs/database-design.md
-docs/employer-api.md
+docs/

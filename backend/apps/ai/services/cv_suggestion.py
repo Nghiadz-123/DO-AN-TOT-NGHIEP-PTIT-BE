@@ -30,14 +30,17 @@ def suggest_cv(cv) -> CVAnalysis:
     analysis = cv_analysis.get_analysis(cv)
     cv_analysis.ensure_profile(cv, analysis)
     references = job_recommendation.recommend_jobs(cv, limit=REFERENCE_JOBS)
-
+    print(f'\n=== {len(references)} tin tham chieu (diem cao -> thap) ===')
+    for number, item in enumerate(references, start=1):
+        print(f'JD #{number} score={item.score} sim={item.similarity:.2f} overlap={item.skill_overlap:.2f} | {item.job.title}')
+        print('    co   :', item.matched_skills)
+        print('    thieu:', item.missing_skills)
     user = f'CV:\n{cv_prompt_text(cv)}'
     if references:
         user += '\n\n' + _references_prompt(references)
     result = factory.get_llm().generate_json(prompts.SUGGEST_CV_SYSTEM, user)
     logger.info('[AI] Gợi ý sửa CV %s bằng %s (%s tin tham chiếu)', cv.pk, result.model, len(references))
     data = schemas.normalize_suggestions(result.data, valid_refs=set(range(1, len(references) + 1)))
-
     for item in data['suggestions']:
         # Số thứ tự JD trong prompt -> id tin để frontend dẫn link
         item['job_ids'] = [str(references[number - 1].job.pk) for number in item.pop('jd_refs')]
