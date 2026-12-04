@@ -10,11 +10,27 @@ Quy ước viết view (để nhìn vào là biết endpoint nhận gì, trả g
 from django.http import FileResponse
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, OpenApiResponse
-from rest_framework.exceptions import NotFound
+from rest_framework.exceptions import NotAcceptable, NotFound
+from rest_framework.negotiation import DefaultContentNegotiation
 
 # Tài liệu OpenAPI cho endpoint trả file: tham số ?download=1 và response nhị phân
 DOWNLOAD_PARAMETER = OpenApiParameter('download', OpenApiTypes.BOOL, description='1: tải về thay vì xem trực tiếp')
 FILE_RESPONSE = {(200, 'application/octet-stream'): OpenApiResponse(OpenApiTypes.BINARY)}
+
+
+class FileContentNegotiation(DefaultContentNegotiation):
+    """Cho endpoint trả file (`@action(..., content_negotiation_class=FileContentNegotiation)`).
+
+    Client xin đúng kiểu file (vd. Swagger UI gửi `Accept: application/vnd...sheet`) thì không renderer nào của DRF
+    khớp và DRF trả 406. Khi đó dùng renderer mặc định (JSON) cho response lỗi; response thành công là file nên
+    không đi qua renderer.
+    """
+
+    def select_renderer(self, request, renderers, format_suffix=None):
+        try:
+            return super().select_renderer(request, renderers, format_suffix)
+        except NotAcceptable:
+            return renderers[0], renderers[0].media_type
 
 
 def validated_body(request, serializer_class, *, instance=None, partial=False, context=None):

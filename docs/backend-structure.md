@@ -72,7 +72,7 @@ DO-AN-TOT-NGHIEP-PTIT-BE/
 | `storage.py` | Abstraction lưu file (local khi dev, S3/MinIO khi production). |
 | `validators.py` | Validator dùng chung (kích thước file, định dạng, ...). |
 | `utils.py` | Hàm tiện ích nhỏ, không phụ thuộc app nào. |
-| `views.py` | Hàm dùng chung cho view: `validated_body` / `validated_query` (dữ liệu vào đã validate), `file_response` (xem / tải file). |
+| `views.py` | Hàm dùng chung cho view: `validated_body` / `validated_query` (dữ liệu vào đã validate), `file_response` (xem / tải file), `FileContentNegotiation` (endpoint trả file không báo 406 khi client như Swagger UI gửi `Accept` là kiểu file). |
 
 ## `apps/` — Các module nghiệp vụ
 
@@ -179,6 +179,9 @@ Nhà tuyển dụng gửi thư mời ứng viên nộp hồ sơ vào một tin �
 
 - `services.py`: kiểm soát chuyển trạng thái hợp lệ (state machine), chống nộp trùng.
 - `filters.py`: lọc ứng viên theo trạng thái, điểm match, ...
+- `exports.py`: xuất danh sách hồ sơ ra file Excel bằng `openpyxl` (`GET employer/applications/export/`): cùng bộ lọc
+  và thứ tự với API danh sách, gồm mọi hồ sơ khớp (không phân trang), một truy vấn cho cả file. Chuỗi luôn ghi dạng
+  văn bản để tên / tiêu đề hồ sơ do ứng viên nhập kiểu `=HYPERLINK(...)` không thành công thức khi mở bằng Excel.
 
 ### `ai/` — AI / LLM
 

@@ -1,10 +1,13 @@
 """API hồ sơ ứng tuyển.
 
-- EmployerApplicationViewSet    nhà tuyển dụng xử lý hồ sơ nộp vào các tin của công ty
+- EmployerApplicationViewSet    nhà tuyển dụng xử lý hồ sơ nộp vào các tin của công ty, xuất danh sách ra Excel
 - EmployerDashboardView         trang tổng quan của nhà tuyển dụng
 - CandidateApplicationViewSet   ứng viên nộp, theo dõi, rút hồ sơ
 """
-from drf_spectacular.utils import extend_schema
+from django.http import HttpResponse
+from django.utils.http import content_disposition_header
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import mixins, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
@@ -12,9 +15,9 @@ from rest_framework.views import APIView
 
 from apps.candidates.permissions import CandidateAccessMixin
 from apps.employers.permissions import EmployerAccessMixin
-from common.views import DOWNLOAD_PARAMETER, FILE_RESPONSE, file_response, validated_body
+from common.views import DOWNLOAD_PARAMETER, FILE_RESPONSE, FileContentNegotiation, file_response, validated_body
 
-from . import selectors, services
+from . import exports, selectors, services
 from .filters import CandidateApplicationFilter, EmployerApplicationFilter
 from .models import Application
 from .serializers import (
@@ -31,6 +34,7 @@ from .serializers import (
 
 TAG = ['Employer - Ứng viên']
 CANDIDATE_TAG = ['Candidate - Ứng tuyển']
+XLSX_RESPONSE = {(200, exports.XLSX_CONTENT_TYPE): OpenApiResponse(OpenApiTypes.BINARY, description='File Excel')}
 
 
 class EmployerApplicationViewSet(
@@ -45,7 +49,7 @@ class EmployerApplicationViewSet(
     def get_queryset(self):
         if getattr(self, 'swagger_fake_view', False):  # lúc sinh tài liệu OpenAPI không có user
             return Application.objects.none()
-        if self.action == 'list':
+        if self.action in ('list', 'export'):
             return selectors.employer_applications(self.company)
         return selectors.employer_application_detail_queryset(self.company)
 
@@ -57,6 +61,23 @@ class EmployerApplicationViewSet(
                    responses=EmployerApplicationListSerializer(many=True))
     def list(self, request, *args, **kwargs):
         return super().list(request, *args, **kwargs)
+
+    # GET /api/v1/employer/applications/export/?job=&status=applied,screening&q=&ordering=
+    @extend_schema(tags=TAG, summary='Xuất danh sách hồ sơ ra file Excel (.xlsx): cùng bộ lọc và thứ tự với danh '
+                   'sách, gồm mọi hồ sơ khớp (không phân trang)', filters=True, responses=XLSX_RESPONSE)
+    @action(detail=False, methods=['get'], url_path='export', content_negotiation_class=FileContentNegotiation)
+    def export(self, request):
+        applications = self.filter_queryset(self.get_queryset())  # tham số sai -> 400 như API danh sách
+        params = request.query_params
+        content, filename = exports.build_applications_xlsx(
+            applications,
+            company_name=self.company.name,
+            job_title=selectors.employer_job_title(self.company, params['job']) if params.get('job') else '',
+            statuses=[s for s in params.get('status', '').split(',') if s],
+            keyword=params.get('q', '').strip(),
+        )
+        return HttpResponse(content, content_type=exports.XLSX_CONTENT_TYPE,
+                            headers={'Content-Disposition': content_disposition_header(True, filename)})
 
     # GET /api/v1/employer/applications/{id}/
     @extend_schema(tags=TAG, summary='Chi tiết hồ sơ: ứng viên, CV, thư giới thiệu, lịch sử trạng thái',

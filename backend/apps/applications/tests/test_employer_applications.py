@@ -1,13 +1,23 @@
+import io
+from datetime import datetime, timedelta
+from urllib.parse import unquote
+
 import pytest
+from django.utils import timezone
+from openpyxl import load_workbook
 
 from apps.applications import services, signals
+from apps.applications.exports import DATETIME_FORMAT, HEADER_ROW, HEADERS
 from apps.applications.models import Application, ApplicationStatusHistory
+from apps.candidates.models import CandidateProfile
+from apps.catalog.models import Location
 from apps.jobs import services as job_services
 from common.exceptions import BusinessError
 
 pytestmark = pytest.mark.django_db
 
 APPS = '/api/v1/employer/applications/'
+EXPORT = f'{APPS}export/'
 
 
 def url(application, action=None):
@@ -180,6 +190,133 @@ def test_cv_file_missing_returns_404(employer_client, make_job, make_application
     res = employer_client.get(url(application, 'cv'))
 
     assert res.status_code == 404
+
+
+# ---------------------------------------------------------------- xuất Excel
+def read_export(response):
+    """(sheet, các dòng dữ liệu dạng {tên cột: giá trị}) của file Excel trả về."""
+    sheet = load_workbook(io.BytesIO(response.content)).active
+    header = [cell.value for cell in sheet[HEADER_ROW]]
+    rows = [dict(zip(header, values)) for values in sheet.iter_rows(min_row=HEADER_ROW + 1, values_only=True)]
+    return sheet, rows
+
+
+def export_filename(response):
+    disposition = response['Content-Disposition']
+    assert disposition.startswith('attachment')
+    return unquote(disposition.split("filename*=utf-8''")[1])
+
+
+def test_export_excel_file(employer_client, make_job, make_application, recruiter):
+    job = make_job(title='Python Developer')
+    an = make_application(job, full_name='Nguyễn Văn An', headline='Backend Developer')
+    cuc = make_application(job, full_name='Lê Thị Cúc')
+    services.rate_application(an, rating=4)
+    services.change_status(cuc, to_status='rejected', by=recruiter.user, rejection_reason='Thiếu kinh nghiệm')
+    CandidateProfile.objects.filter(pk=an.candidate_id).update(
+        location=Location.objects.get(name='Hà Nội'), current_level='staff'
+    )
+    Application.objects.filter(pk=an.pk).update(created_at=cuc.created_at - timedelta(days=1))  # An nộp trước
+    an.refresh_from_db()
+
+    res = employer_client.get(EXPORT)
+
+    assert res.status_code == 200
+    assert res['Content-Type'] == 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    assert export_filename(res) == f'Danh sách ứng viên - ACME - {timezone.localdate():%d-%m-%Y}.xlsx'
+    sheet, rows = read_export(res)
+    assert sheet['A1'].value == 'DANH SÁCH ỨNG VIÊN'
+    assert sheet['A2'].value == 'Công ty: ACME · Tin tuyển dụng: Tất cả · Trạng thái: Tất cả'
+    assert sheet['A3'].value.startswith('Tổng số: 2 hồ sơ · Xuất lúc: ')
+    assert [cell.value for cell in sheet[HEADER_ROW]] == list(HEADERS)
+
+    by_name = {row['Họ và tên']: row for row in rows}
+    applied_at = by_name['Nguyễn Văn An'].pop('Ngày nộp')
+    assert abs(applied_at - timezone.localtime(an.created_at).replace(tzinfo=None)) < timedelta(seconds=1)
+    assert isinstance(by_name['Nguyễn Văn An'].pop('Cập nhật trạng thái'), datetime)
+    assert by_name['Nguyễn Văn An'] == {
+        'STT': 2, 'Email': an.candidate.user.email, 'Họ và tên': 'Nguyễn Văn An',
+        'Số điện thoại': '0912345678', 'Vị trí ứng tuyển': 'Python Developer', 'Trạng thái': 'Mới ứng tuyển',
+        'Đánh giá (sao)': 4, 'Tiêu đề hồ sơ': 'Backend Developer', 'Kinh nghiệm (năm)': 2,
+        'Cấp bậc hiện tại': 'Nhân viên', 'Tỉnh/thành phố': 'Hà Nội', 'CV đã nộp': 'CV', 'Lý do từ chối': None,
+    }
+    assert (by_name['Lê Thị Cúc']['Trạng thái'], by_name['Lê Thị Cúc']['Lý do từ chối']) == ('Từ chối', 'Thiếu kinh nghiệm')
+    date_cell = sheet.cell(row=HEADER_ROW + 1, column=HEADERS.index('Ngày nộp') + 1)
+    assert date_cell.number_format == DATETIME_FORMAT
+
+
+def test_export_uses_list_filters_and_ordering(employer_client, make_job, make_application):
+    job_a, job_b = make_job(title='Backend (Python/Django)'), make_job(title='B')
+    older = make_application(job_a, full_name='Nguyễn Văn An')
+    newer = make_application(job_a, full_name='Lê Thị Cúc', statuses=['screening'])
+    make_application(job_a, full_name='Trần Văn Bình', statuses=['rejected'])
+    make_application(job_b, full_name='Phạm Minh Đức')
+    Application.objects.filter(pk=older.pk).update(created_at=newer.created_at.replace(year=2025))
+
+    def names(query):
+        return [row['Họ và tên'] for row in read_export(employer_client.get(EXPORT + query))[1]]
+
+    assert names(f'?job={job_a.id}&status=applied,screening') == ['Lê Thị Cúc', 'Nguyễn Văn An']
+    assert names(f'?job={job_a.id}&status=applied,screening&ordering=applied_at') == ['Nguyễn Văn An', 'Lê Thị Cúc']
+    assert names('?q=đức') == ['Phạm Minh Đức']
+    assert names('?status=hired') == []
+
+    res = employer_client.get(f'{EXPORT}?job={job_a.id}&status=applied,screening&q=cúc')
+    sheet, _ = read_export(res)
+    assert sheet['A2'].value == ('Công ty: ACME · Tin tuyển dụng: Backend (Python/Django) · '
+                                 'Trạng thái: Mới ứng tuyển, Đang sàng lọc · Từ khóa: cúc')
+    assert sheet['A3'].value.startswith('Tổng số: 1 hồ sơ')
+    # Ký tự không hợp lệ trong tên file ("/") được thay bằng khoảng trắng
+    assert export_filename(res) == f'Danh sách ứng viên - Backend (Python Django) - {timezone.localdate():%d-%m-%Y}.xlsx'
+
+
+def test_export_has_every_company_application_without_pagination(
+    employer_client, make_job, make_application, other_recruiter, django_assert_max_num_queries
+):
+    job = make_job()
+    for i in range(21):  # nhiều hơn page_size mặc định (20) của API danh sách
+        make_application(job, full_name=f'Ứng viên {i}')
+    other_job = make_job(company=other_recruiter.company, created_by=other_recruiter.user)
+    make_application(other_job, full_name='Ứng viên công ty khác')
+
+    with django_assert_max_num_queries(3):  # không truy vấn thêm theo từng hồ sơ
+        res = employer_client.get(EXPORT)
+
+    sheet, rows = read_export(res)
+    assert [row['STT'] for row in rows] == list(range(1, 22))
+    assert 'Ứng viên công ty khác' not in {row['Họ và tên'] for row in rows}
+    assert sheet.auto_filter.ref == f'A{HEADER_ROW}:O{HEADER_ROW + 21}'
+    assert sheet.freeze_panes == f'C{HEADER_ROW + 1}'
+
+
+def test_export_writes_candidate_input_as_plain_text(employer_client, make_job, make_application):
+    formula = '=HYPERLINK("http://evil.test","Xem CV")'
+    make_application(make_job(), full_name=formula, headline='Dev\x0bOps\x1f')
+
+    res = employer_client.get(EXPORT)
+
+    assert res.status_code == 200
+    sheet, rows = read_export(res)
+    name = sheet.cell(row=HEADER_ROW + 1, column=HEADERS.index('Họ và tên') + 1)
+    assert (name.value, name.data_type) == (formula, 's')  # văn bản, không phải công thức
+    assert rows[0]['Tiêu đề hồ sơ'] == 'DevOps'  # bỏ ký tự điều khiển file .xlsx không chấp nhận
+
+
+def test_export_validates_filters_and_requires_employer(employer_client, candidate_client):
+    res = employer_client.get(EXPORT + '?status=unknown')
+
+    assert res.status_code == 400
+    assert res.data['code'] == 'validation_error'
+    assert candidate_client.get(EXPORT).status_code == 403
+
+
+def test_export_accepts_file_accept_header(employer_client):
+    """Swagger UI gửi Accept là kiểu file: vẫn trả file (không 406), lỗi vẫn là JSON."""
+    xlsx = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+
+    assert employer_client.get(EXPORT, HTTP_ACCEPT=xlsx).status_code == 200
+    error = employer_client.get(EXPORT + '?status=unknown', HTTP_ACCEPT=xlsx)
+    assert (error.status_code, error['Content-Type']) == (400, 'application/json')
 
 
 # ---------------------------------------------------------------- dashboard

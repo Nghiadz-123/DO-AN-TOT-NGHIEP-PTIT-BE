@@ -26,6 +26,11 @@ def employer_application_detail_queryset(company):
     )
 
 
+def employer_job_title(company, job_id) -> str:
+    """Tiêu đề một tin (chưa xóa) của công ty, '' nếu không có. Dùng cho tiêu đề / tên file Excel khi lọc theo tin."""
+    return Job.objects.filter(company=company, pk=job_id).values_list('title', flat=True).first() or ''
+
+
 def candidate_applications(candidate):
     """Hồ sơ một ứng viên đã nộp, gồm cả hồ sơ vào tin đã đóng (vẫn hiển thị để ứng viên theo dõi)."""
     return (
