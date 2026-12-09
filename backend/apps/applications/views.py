@@ -1,6 +1,7 @@
 """API hồ sơ ứng tuyển.
 
 - EmployerApplicationViewSet    nhà tuyển dụng xử lý hồ sơ nộp vào các tin của công ty, xuất danh sách ra Excel
+- ApplicationCvLinkView         mở file CV từ link "Xem CV" trong file Excel (không cần đăng nhập)
 - EmployerDashboardView         trang tổng quan của nhà tuyển dụng
 - CandidateApplicationViewSet   ứng viên nộp, theo dõi, rút hồ sơ
 """
@@ -10,14 +11,17 @@ from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import mixins, status, viewsets
 from rest_framework.decorators import action
+from rest_framework.exceptions import NotFound
+from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.candidates.permissions import CandidateAccessMixin
 from apps.employers.permissions import EmployerAccessMixin
+from common.exceptions import BusinessError
 from common.views import DOWNLOAD_PARAMETER, FILE_RESPONSE, FileContentNegotiation, file_response, validated_body
 
-from . import exports, selectors, services
+from . import cv_links, exports, selectors, services
 from .filters import CandidateApplicationFilter, EmployerApplicationFilter
 from .models import Application
 from .serializers import (
@@ -71,6 +75,7 @@ class EmployerApplicationViewSet(
         params = request.query_params
         content, filename = exports.build_applications_xlsx(
             applications,
+            absolute_url=request.build_absolute_uri,
             company_name=self.company.name,
             job_title=selectors.employer_job_title(self.company, params['job']) if params.get('job') else '',
             statuses=[s for s in params.get('status', '').split(',') if s],
@@ -121,6 +126,32 @@ class EmployerApplicationViewSet(
         """Đọc lại hồ sơ sau khi sửa, trả dữ liệu dạng EmployerApplicationDetailSerializer."""
         fresh = self.get_queryset().get(pk=pk)
         return EmployerApplicationDetailSerializer(fresh, context=self.get_serializer_context()).data
+
+
+class ApplicationCvLinkView(APIView):
+    """Link "Xem CV" trong file Excel danh sách ứng viên: token có chữ ký thay cho đăng nhập (xem cv_links.py)."""
+
+    permission_classes = [AllowAny]
+    authentication_classes = []  # bỏ qua token đăng nhập nếu có: quyền xem CV nằm ở token trong link
+    content_negotiation_class = FileContentNegotiation
+
+    # GET /api/v1/cv-links/{token}/?download=1
+    @extend_schema(tags=TAG, summary='Xem / tải CV từ link "Xem CV" trong file Excel (không cần đăng nhập, link '
+                   'hết hạn sau CV_LINK_MAX_AGE_DAYS ngày)', parameters=[DOWNLOAD_PARAMETER], responses=FILE_RESPONSE)
+    def get(self, request, token):
+        try:
+            application_id = cv_links.application_id(token)
+        except cv_links.LinkExpired:
+            raise BusinessError('Link xem CV đã hết hạn. Hãy xuất lại file Excel danh sách ứng viên để có link mới.',
+                                code='cv_link_expired', status_code=status.HTTP_410_GONE) from None
+        except cv_links.LinkInvalid:
+            raise NotFound('Link xem CV không hợp lệ.') from None
+        application = selectors.application_for_cv_link(application_id)
+        if application is None:
+            raise NotFound('Hồ sơ không còn tồn tại.')
+        cv = application.cv
+        return file_response(request, cv.file, filename=cv.original_filename, content_type=cv.mime_type,
+                             not_found_message='Không tìm thấy file CV.')
 
 
 class EmployerDashboardView(EmployerAccessMixin, APIView):

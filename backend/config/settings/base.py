@@ -194,6 +194,8 @@ COMPANY_LOGO_MAX_SIZE = 2 * 1024 * 1024
 # CV ứng viên: PDF/DOCX tối đa 5 MB (UC-03); số CV tối đa một ứng viên được lưu (không tính CV đã xóa)
 CV_MAX_SIZE = 5 * 1024 * 1024
 CANDIDATE_MAX_CVS = env.int('CANDIDATE_MAX_CVS', default=10)
+# Số ngày link "Xem CV" trong file Excel danh sách ứng viên còn mở được (không cần đăng nhập); hết hạn thì xuất lại file
+CV_LINK_MAX_AGE_DAYS = env.int('CV_LINK_MAX_AGE_DAYS', default=7)
 
 # --- AI (apps.ai): cùng tên biến và model với prototype TestAI/.env ---
 LLM_PROVIDER = env('LLM_PROVIDER', default='gemini')

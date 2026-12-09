@@ -31,6 +31,17 @@ def employer_job_title(company, job_id) -> str:
     return Job.objects.filter(company=company, pk=job_id).values_list('title', flat=True).first() or ''
 
 
+def application_for_cv_link(application_id):
+    """Hồ sơ của link "Xem CV" trong file Excel (cv_links.py), None nếu hồ sơ không còn hoặc tin / công ty đã xóa."""
+    return (
+        Application.objects.filter(
+            pk=application_id, job__deleted_at__isnull=True, job__company__deleted_at__isnull=True
+        )
+        .select_related('cv')
+        .first()
+    )
+
+
 def candidate_applications(candidate):
     """Hồ sơ một ứng viên đã nộp, gồm cả hồ sơ vào tin đã đóng (vẫn hiển thị để ứng viên theo dõi)."""
     return (
