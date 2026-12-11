@@ -1,4 +1,3 @@
-"""Đổi cấp bậc hiện tại của ứng viên sang thang dùng chung cho mọi ngành (xem jobs.0002)."""
 from django.db import migrations, models
 
 LEVEL_MAP = {'junior': 'staff', 'middle': 'staff', 'senior': 'staff', 'lead': 'supervisor'}

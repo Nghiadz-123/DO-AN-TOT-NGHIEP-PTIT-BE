@@ -31,11 +31,6 @@ def content(**overrides):
 
 @pytest.fixture
 def save(candidate_client, django_capture_on_commit_callbacks):
-    """PUT như frontend rồi chạy các callback sau commit (bóc tách CV).
-
-    Ngoài test, callback chạy ngay khi service commit (trước khi trả response); ở đây chúng chạy sau khi response đã
-    dựng nên đọc lại `cv` để có trạng thái bóc tách mới nhất."""
-
     def do(body):
         with django_capture_on_commit_callbacks(execute=True):
             res = candidate_client.put(BUILDER, {'content': body}, format='json')
@@ -60,7 +55,7 @@ def test_save_creates_real_cv_that_is_parsed(save, candidate_client):
     assert cv['title'] == 'Nguyễn Văn An - Backend Developer'
     assert cv['mime_type'].endswith('wordprocessingml.document')
     assert cv['parse_status'] == 'completed'
-    assert cv['is_default'] is True  # CV đầu tiên của ứng viên
+    assert cv['is_default'] is True
 
     detail = candidate_client.get(f'{CVS}{cv["id"]}/').data
     for text in ('Nguyễn Văn An', 'Backend Developer', 'GIỚI THIỆU', 'KINH NGHIỆM LÀM VIỆC', 'ACME', 'Tối ưu truy vấn',
@@ -68,7 +63,7 @@ def test_save_creates_real_cv_that_is_parsed(save, candidate_client):
         assert text in detail['raw_text'], text
     assert detail['parsed_data']['contact']['emails'] == ['an.nguyen@example.com']
     assert detail['parsed_data']['contact']['phones'] == ['0912345678']
-    assert [c['id'] for c in candidate_client.get(CVS).data] == [cv['id']]  # có trong "CV của tôi"
+    assert [c['id'] for c in candidate_client.get(CVS).data] == [cv['id']]
     assert candidate_client.get(f'{CVS}{cv["id"]}/file/').status_code == 200
 
 
@@ -86,7 +81,7 @@ def test_resaving_unchanged_content_keeps_cv(save):
     second = save(content()).data['cv']
 
     assert second['id'] == first['id']
-    assert second['parsed_at'] == first['parsed_at']  # không bóc tách lại
+    assert second['parsed_at'] == first['parsed_at']
     assert CV.objects.count() == 1
 
 
@@ -107,7 +102,7 @@ def test_editing_cv_already_used_for_application_creates_new_cv(save, candidate,
 
     second = save(content(title='Senior Backend Developer')).data['cv']
 
-    assert second['id'] != first['id']  # bản đã nộp giữ nguyên cho nhà tuyển dụng
+    assert second['id'] != first['id']
     assert CV.objects.count() == 2
     assert 'Senior' not in CV.objects.get(pk=first['id']).raw_text
     assert 'Senior' in CV.objects.get(pk=second['id']).raw_text
@@ -123,7 +118,7 @@ def test_cannot_save_empty_cv(save):
 def test_tolerates_malformed_content(save):
     res = save({'fullName': 'An', 'skills': ['Python'], 'experiences': 'x', 'educations': [None, 5], 'summary': {'a': 1}})
 
-    assert res.status_code == 400  # không có mục nội dung hợp lệ nào, không lỗi 500
+    assert res.status_code == 400
 
 
 def test_deleted_cv_is_rebuilt_on_next_save(save, candidate_client, django_capture_on_commit_callbacks):

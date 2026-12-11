@@ -69,8 +69,6 @@ class InvitationCandidateSerializer(serializers.ModelSerializer):
 
 
 class EmployerInvitationSerializer(_InvitationSerializer):
-    """Thư công ty đã gửi."""
-
     job = InvitationJobSerializer(read_only=True)
     candidate = InvitationCandidateSerializer(read_only=True)
 
@@ -83,8 +81,6 @@ class EmployerInvitationSerializer(_InvitationSerializer):
 
 
 class CandidateInvitationSerializer(_InvitationSerializer):
-    """Thư ứng viên nhận được; `job` cùng cấu trúc với danh sách việc làm công khai."""
-
     job = PublicJobListSerializer(read_only=True)
 
     class Meta:

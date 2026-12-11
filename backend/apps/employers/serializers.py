@@ -44,7 +44,6 @@ class CompanySerializer(serializers.ModelSerializer):
             'description', 'verification_status', 'verified_at', 'created_at', 'updated_at',
         ]
         read_only_fields = ['id', 'slug', 'verification_status', 'verified_at', 'created_at', 'updated_at']
-        # Bỏ UniqueValidator tự sinh: kiểm tra trùng thủ công để tính cả công ty đã xóa mềm
         extra_kwargs = {'tax_code': {'validators': [tax_code_validator]}}
 
     def get_logo_url(self, obj) -> str | None:
@@ -78,8 +77,6 @@ class CompanyLogoSerializer(serializers.Serializer):
 
 
 class RecruiterProfileSerializer(serializers.ModelSerializer):
-    """Hồ sơ cá nhân của nhà tuyển dụng (gộp trường của User và Recruiter)."""
-
     full_name = serializers.CharField(source='user.full_name', max_length=150)
     email = serializers.EmailField(source='user.email', read_only=True)
     phone = serializers.CharField(
@@ -117,7 +114,6 @@ class EmployerRegisterSerializer(serializers.Serializer):
 
 
 def build_employer_profile(user, request=None) -> dict | None:
-    """Phần `profile` của /auth/me/ cho role=employer (đăng ký vào accounts.registry)."""
     recruiter = Recruiter.objects.select_related('company').filter(user=user).first()
     if recruiter is None:
         return None

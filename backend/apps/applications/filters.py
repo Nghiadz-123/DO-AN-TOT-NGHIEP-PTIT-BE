@@ -5,7 +5,7 @@ from .models import Application, ApplicationStatus
 
 
 class StatusInFilter(filters.BaseInFilter, filters.ChoiceFilter):
-    """?status=applied,screening"""
+    pass
 
 
 class EmployerApplicationFilter(filters.FilterSet):

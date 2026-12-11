@@ -1,17 +1,3 @@
-"""Chấm điểm mức độ phù hợp giữa ứng viên (CV + hồ sơ) và một tin tuyển dụng bằng quy tắc, không dùng LLM.
-
-Điểm 0-100 là tổng điểm 4 tiêu chí (trọng số WEIGHTS):
-- skills: kỹ năng của JD (tên chuẩn + tên gọi khác trong danh mục) xuất hiện trong CV / hồ sơ.
-  Kỹ năng bắt buộc nặng gấp REQUIRED_SKILL_FACTOR lần, nhân thêm trọng số 1-5 nhà tuyển dụng đặt;
-- experience: số năm kinh nghiệm so với yêu cầu tối thiểu;
-- level: cấp bậc hiện tại so với cấp bậc của tin (lệch 1 bậc được một phần điểm);
-- location: cùng tỉnh/thành, hoặc tin làm việc từ xa.
-Thiếu thông tin (hồ sơ chưa khai) được UNKNOWN_RATIO số điểm của tiêu chí.
-
-Văn bản được bỏ dấu + chữ thường trước khi so khớp: CV PDF dùng font chuẩn thường mất dấu tiếng Việt
-("Ban hang" vẫn khớp kỹ năng "Bán hàng"). Kỹ năng phải khớp trọn từ ("Java" không khớp "JavaScript").
-Module AI (giai đoạn sau) có thể thay bằng embedding + LLM mà không đổi API của app talents.
-"""
 import re
 from dataclasses import dataclass, field
 
@@ -21,17 +7,15 @@ from common.utils import strip_accents
 WEIGHTS = {'skills': 60, 'experience': 20, 'level': 10, 'location': 10}
 REQUIRED_SKILL_FACTOR = 2
 UNKNOWN_RATIO = 0.5
-NEAR_LEVEL_RATIO = 0.6  # lệch một bậc
-LEVEL_ORDER = list(JobLevel.values)  # intern < fresher < staff < supervisor < manager < director
+NEAR_LEVEL_RATIO = 0.6
+LEVEL_ORDER = list(JobLevel.values)
 
 
 def normalize(text: str) -> str:
-    """'Tin học  Văn phòng' -> 'tin hoc van phong' (bỏ dấu, chữ thường, gộp khoảng trắng / xuống dòng)."""
     return ' '.join(strip_accents(text or '').lower().split())
 
 
 def _term_pattern(term: str):
-    # Ranh giới là ký tự không phải chữ / số, để giữ được kỹ năng có ký tự đặc biệt: C++, C#, .NET, Node.js
     return re.compile(rf'(?<![a-z0-9]){re.escape(term)}(?![a-z0-9])')
 
 
@@ -53,7 +37,6 @@ class MatchResult:
 
 
 def job_requirements(job) -> list[SkillRequirement]:
-    """Kỹ năng yêu cầu của tin (job.job_skills nên được prefetch kèm skill)."""
     requirements = []
     for job_skill in job.job_skills.all():
         skill = job_skill.skill
@@ -68,7 +51,6 @@ def job_requirements(job) -> list[SkillRequirement]:
 
 
 def score_candidate(job, requirements: list[SkillRequirement], *, candidate, cv_text: str = '') -> MatchResult:
-    """So khớp một ứng viên với tin `job`. `candidate`: CandidateProfile (kèm location)."""
     text = normalize(' '.join([candidate.headline, candidate.desired_position, candidate.summary, cv_text or '']))
     hits = [any(p.search(text) for p in r.patterns) for r in requirements]
     matched = [r for r, hit in zip(requirements, hits) if hit]
@@ -119,7 +101,6 @@ def _years(value) -> str:
 
 
 def _reasons(job, candidate, requirements, matched, missing) -> list[str]:
-    """Giải thích ngắn bằng tiếng Việt cho nhà tuyển dụng."""
     reasons = [f'Đáp ứng {len(matched)}/{len(requirements)} kỹ năng yêu cầu']
     missing_required = [r.name for r in missing if r.is_required]
     if missing_required:

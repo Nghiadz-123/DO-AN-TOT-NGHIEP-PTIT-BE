@@ -17,5 +17,4 @@ urlpatterns = [
 if settings.DEBUG:
     urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
 
-# Trả JSON thay vì trang HTML cho URL /api/ không tồn tại (khi DEBUG=False)
 handler404 = 'common.exceptions.page_not_found'

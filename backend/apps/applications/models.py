@@ -17,8 +17,6 @@ class ApplicationStatus(models.TextChoices):
 
 
 class Application(UUIDModel, TimeStampedModel):
-    """Đơn ứng tuyển. created_at = thời điểm nộp."""
-
     job = models.ForeignKey('jobs.Job', on_delete=models.PROTECT, related_name='applications', verbose_name='tin tuyển dụng')
     candidate = models.ForeignKey(
         'candidates.CandidateProfile', on_delete=models.CASCADE, related_name='applications', verbose_name='ứng viên'
@@ -55,10 +53,8 @@ class Application(UUIDModel, TimeStampedModel):
 
 
 class ApplicationStatusHistory(models.Model):
-    """Mỗi lần đổi trạng thái ghi một dòng: dùng cho timeline và thống kê thời gian tuyển."""
-
     application = models.ForeignKey(Application, on_delete=models.CASCADE, related_name='status_history')
-    from_status = models.CharField('từ trạng thái', max_length=20, null=True, blank=True)  # NULL ở bản ghi đầu
+    from_status = models.CharField('từ trạng thái', max_length=20, null=True, blank=True)
     to_status = models.CharField('sang trạng thái', max_length=20)
     changed_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name='+',

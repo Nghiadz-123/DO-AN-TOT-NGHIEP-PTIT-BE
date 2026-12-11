@@ -12,8 +12,6 @@ from .models import User
 
 
 class UserSerializer(serializers.ModelSerializer):
-    """Thông tin tài khoản + `profile` theo vai trò (employer: recruiter & công ty)."""
-
     profile = serializers.SerializerMethodField()
 
     class Meta:
@@ -27,8 +25,6 @@ class UserSerializer(serializers.ModelSerializer):
 
 
 class UserBriefSerializer(serializers.Serializer):
-    """Người thao tác (người đăng tin, người đổi trạng thái hồ sơ...)."""
-
     id = serializers.UUIDField()
     full_name = serializers.CharField()
 
@@ -53,8 +49,6 @@ class TokenPairSerializer(serializers.Serializer):
 
 
 class SessionSerializer(TokenPairSerializer):
-    """Response của đăng nhập / đăng ký."""
-
     user = UserSerializer()
 
 
@@ -71,6 +65,6 @@ class ChangePasswordSerializer(serializers.Serializer):
             raise serializers.ValidationError({'new_password': 'Mật khẩu mới phải khác mật khẩu hiện tại.'})
         try:
             validate_password(attrs['new_password'], user=self.context['request'].user)
-        except DjangoValidationError as exc:  # gắn lỗi vào new_password thay vì non_field_errors
+        except DjangoValidationError as exc:
             raise serializers.ValidationError({'new_password': list(exc.messages)}) from exc
         return attrs

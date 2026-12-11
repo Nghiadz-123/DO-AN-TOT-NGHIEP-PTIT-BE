@@ -1,8 +1,6 @@
-"""Đổi thang cấp bậc kiểu IT (Junior/Middle/Senior/Lead) sang thang dùng chung cho mọi ngành nghề."""
 from django.conf import settings
 from django.db import migrations, models
 
-# Cấp bậc cũ -> mới. intern, fresher, manager giữ nguyên giá trị.
 LEVEL_MAP = {'junior': 'staff', 'middle': 'staff', 'senior': 'staff', 'lead': 'supervisor'}
 REVERSE_MAP = {'staff': 'junior', 'supervisor': 'lead', 'director': 'manager'}
 
@@ -11,7 +9,7 @@ def remap(mapping):
     def run(apps, schema_editor):
         Job = apps.get_model('jobs', 'Job')
         for old, new in mapping.items():
-            Job._base_manager.filter(level=old).update(level=new)  # gồm cả tin đã xóa mềm
+            Job._base_manager.filter(level=old).update(level=new)
 
     return run
 

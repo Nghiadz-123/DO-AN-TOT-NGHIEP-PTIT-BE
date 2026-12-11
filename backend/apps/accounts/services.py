@@ -1,7 +1,3 @@
-"""Nghiệp vụ tài khoản: tạo user, cấp/thu hồi token, đổi mật khẩu.
-
-Service ném django.core.exceptions.ValidationError; exception handler chung đổi sang response 400.
-"""
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from rest_framework_simplejwt.exceptions import TokenError
@@ -40,7 +36,6 @@ def update_account(user: User, *, full_name: str | None = None, phone: str | Non
 
 @transaction.atomic
 def change_password(user: User, *, current_password: str, new_password: str) -> dict:
-    """Đổi mật khẩu, thu hồi mọi phiên cũ và cấp token mới cho phiên hiện tại."""
     if not user.check_password(current_password):
         raise ValidationError({'current_password': 'Mật khẩu hiện tại không đúng.'})
     user.set_password(new_password)
@@ -62,14 +57,10 @@ def logout(refresh_token: str) -> None:
 
 
 def staff_user_from_token(access_token: str) -> User | None:
-    """User đang hoạt động, có quyền vào Django Admin (staff / superuser), ứng với access token.
-
-    Token rỗng, sai, hết hạn hoặc không phải của staff thì trả về None.
-    """
     if not access_token:
         return None
     try:
         user = User.objects.get(id=AccessToken(access_token)['user_id'], is_active=True)
-    except (TokenError, KeyError, User.DoesNotExist, ValidationError):  # ValidationError: user_id không phải UUID
+    except (TokenError, KeyError, User.DoesNotExist, ValidationError):
         return None
     return user if user.is_staff or user.is_superuser else None

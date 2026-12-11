@@ -1,10 +1,3 @@
-"""CV của ứng viên.
-
-Mỗi lần upload là một bản ghi mới; CV đã dùng để nộp đơn thì không sửa tại chỗ, nhờ vậy NTD luôn
-thấy đúng bản ứng viên đã nộp. Sau khi upload, file được bóc tách thành văn bản (cvs/parsers, không
-dùng AI) và lưu vào các cột parse_*; phân tích/chấm điểm và đồng bộ vector store (vector_model,
-vector_indexed_at) thuộc module AI (giai đoạn sau).
-"""
 import uuid
 from pathlib import Path
 
@@ -43,7 +36,6 @@ class CV(UUIDModel, TimeStampedModel, SoftDeleteModel):
     file_hash = models.CharField('SHA-256', max_length=64, db_index=True)
     language = models.CharField('ngôn ngữ', max_length=10, blank=True)
     is_default = models.BooleanField('CV mặc định', default=False)
-    # Kết quả bóc tách (parser, không dùng LLM)
     parse_status = models.CharField(
         'trạng thái bóc tách', max_length=20, choices=CVParseStatus.choices, default=CVParseStatus.PENDING
     )
@@ -62,7 +54,6 @@ class CV(UUIDModel, TimeStampedModel, SoftDeleteModel):
             choices_constraint('mime_type', CVMimeType, 'ck_cvs_mime_type'),
             choices_constraint('parse_status', CVParseStatus, 'ck_cvs_parse_status'),
             CheckConstraint(condition=Q(file_size__gt=0), name='ck_cvs_file_size_positive'),
-            # Mỗi ứng viên có tối đa 1 CV mặc định (partial unique index)
             models.UniqueConstraint(
                 fields=['candidate'], condition=Q(is_default=True, deleted_at__isnull=True), name='uq_cvs_default'
             ),
@@ -73,14 +64,11 @@ class CV(UUIDModel, TimeStampedModel, SoftDeleteModel):
 
 
 class CVBuilderDocument(UUIDModel, TimeStampedModel):
-    """Nội dung CV tạo từ trình dựng CV; mỗi lần lưu dựng lại file CV tương ứng (services.save_builder_cv)."""
-
     candidate = models.OneToOneField(
         'candidates.CandidateProfile', on_delete=models.CASCADE, related_name='cv_builder_document',
         verbose_name='ứng viên',
     )
     content = models.JSONField('nội dung CV', default=dict)
-    # CV thật (file DOCX dựng từ content) dùng để ứng tuyển, chấm điểm AI, gợi ý việc làm
     cv = models.OneToOneField(
         CV, on_delete=models.SET_NULL, null=True, blank=True, related_name='builder_document', verbose_name='CV'
     )

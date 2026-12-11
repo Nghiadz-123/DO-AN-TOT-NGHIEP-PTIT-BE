@@ -1,8 +1,3 @@
-"""API AI dành cho ứng viên: chấm điểm CV, gợi ý sửa CV, gợi ý việc làm.
-
-Mỗi thao tác gọi Gemini mất vài giây và chạy đồng bộ trong request (chưa có Celery); frontend hiển thị trạng thái
-"AI đang phân tích". Kết quả được lưu nên lần mở trang sau đọc lại từ DB, không gọi AI nữa.
-"""
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import generics
 from rest_framework.exceptions import NotFound
@@ -33,9 +28,6 @@ AI_ERRORS = {
 
 
 class _CandidateCVAIView(CandidateAccessMixin, APIView):
-    """Thao tác AI trên một CV của ứng viên đang đăng nhập (CV của người khác trả về 404).
-    Giới hạn số lần gọi (throttle `ai`) để không dùng hết quota Gemini."""
-
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = 'ai'
 
@@ -47,18 +39,15 @@ class _CandidateCVAIView(CandidateAccessMixin, APIView):
 
 
 class CVAnalysisListView(CandidateAccessMixin, generics.ListAPIView):
-    """Kết quả AI đã lưu của các CV của tôi (tối đa CANDIDATE_MAX_CVS CV nên không phân trang)."""
-
     serializer_class = CVAnalysisSerializer
     pagination_class = None
     filter_backends = []
 
     def get_queryset(self):
-        if getattr(self, 'swagger_fake_view', False):  # lúc sinh tài liệu OpenAPI không có user
+        if getattr(self, 'swagger_fake_view', False):
             return CVAnalysis.objects.none()
         return selectors.candidate_analyses(self.candidate)
 
-    # GET /api/v1/candidate/cv-analyses/
     @extend_schema(tags=TAG, summary='Kết quả AI (điểm, gợi ý, thông tin trích xuất) của các CV của tôi',
                    responses=CVAnalysisSerializer(many=True))
     def get(self, request, *args, **kwargs):
@@ -66,7 +55,6 @@ class CVAnalysisListView(CandidateAccessMixin, generics.ListAPIView):
 
 
 class CVScoreView(_CandidateCVAIView):
-    # POST /api/v1/candidate/cvs/{cv_id}/analysis/score/
     @extend_schema(
         tags=TAG,
         summary='AI chấm điểm CV (0-100 theo 5 tiêu chí, điểm mạnh / điểm cần cải thiện)',
@@ -80,7 +68,6 @@ class CVScoreView(_CandidateCVAIView):
 
 
 class CVSuggestionView(_CandidateCVAIView):
-    # POST /api/v1/candidate/cvs/{cv_id}/analysis/suggestions/
     @extend_schema(
         tags=TAG,
         summary='AI gợi ý sửa CV (theo các tin đang tuyển gần CV nhất)',
@@ -93,7 +80,6 @@ class CVSuggestionView(_CandidateCVAIView):
 
 
 class RecommendedJobsView(_CandidateCVAIView):
-    # GET /api/v1/candidate/cvs/{cv_id}/recommended-jobs/?limit=
     @extend_schema(
         tags=TAG,
         summary='Việc làm phù hợp với CV (điểm 0-100, kỹ năng đã có / còn thiếu, lý do)',
@@ -108,7 +94,6 @@ class RecommendedJobsView(_CandidateCVAIView):
 
 
 class JobEvaluationView(_CandidateCVAIView):
-    # POST /api/v1/candidate/cvs/{cv_id}/recommended-jobs/{job_id}/evaluate/
     @extend_schema(
         tags=TAG,
         summary='AI đánh giá chi tiết mức độ phù hợp của CV với một tin đang tuyển',

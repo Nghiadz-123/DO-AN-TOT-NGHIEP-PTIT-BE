@@ -1,9 +1,3 @@
-"""Thư mời ứng tuyển thay cho kết bạn (app connections) và nhắn tin (app messaging) đã gỡ khỏi code.
-
-Django không tự xóa bảng của app không còn trong INSTALLED_APPS, nên migration này xóa ba bảng cũ cùng lịch sử
-migration của chúng. Không hoàn tác được: dữ liệu kết bạn / tin nhắn cũ bị xóa. DB mới tạo không có các bảng
-này thì lệnh chỉ bỏ qua.
-"""
 from django.db import migrations
 
 DROP_OLD_TABLES = """

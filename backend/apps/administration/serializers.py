@@ -1,4 +1,3 @@
-"""Dữ liệu vào / ra của API trang quản trị hệ thống."""
 from rest_framework import serializers
 
 from apps.accounts.models import User, UserRole
@@ -11,7 +10,6 @@ INVALID_STATUS = 'Trạng thái không hợp lệ.'
 INVALID_STATUS_MESSAGES = {'required': INVALID_STATUS, 'null': INVALID_STATUS, 'invalid_choice': INVALID_STATUS}
 
 
-# ============================================================================ dữ liệu vào: query string
 class AdminUserQuerySerializer(serializers.Serializer):
     role = serializers.CharField(
         required=False, allow_blank=True, default='', help_text='Lọc theo vai trò: candidate, employer, admin'
@@ -35,7 +33,6 @@ class AdminJobQuerySerializer(serializers.Serializer):
     q = serializers.CharField(required=False, allow_blank=True, default='', help_text='Tìm theo tiêu đề tin')
 
 
-# ============================================================================ dữ liệu vào: body
 class AdminUserUpdateSerializer(serializers.Serializer):
     is_active = serializers.BooleanField(required=False, help_text='false: khóa tài khoản, true: mở khóa')
     role = serializers.ChoiceField(choices=UserRole.choices, required=False)
@@ -51,7 +48,6 @@ class AdminJobUpdateSerializer(serializers.Serializer):
     status = serializers.ChoiceField(choices=JobStatus.choices, error_messages=INVALID_STATUS_MESSAGES)
 
 
-# ============================================================================ dữ liệu trả về
 class AdminUserBriefSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
@@ -71,8 +67,6 @@ class AdminCompanyBriefSerializer(serializers.ModelSerializer):
 
 
 class AdminCompanySerializer(serializers.ModelSerializer):
-    """Mã số thuế, thông tin liên hệ chưa có (NULL) trả về chuỗi rỗng."""
-
     class Meta:
         model = Company
         fields = ['id', 'name', 'tax_code', 'verification_status', 'phone', 'email', 'website', 'created_at']

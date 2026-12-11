@@ -12,23 +12,19 @@ from common.validators import phone_validator
 
 from .models import CandidateProfile
 
-# Bộ luật Lao động 2019: người lao động từ đủ 15 tuổi
 MIN_AGE = 15
 MAX_AGE = 100
-# Giống jobs.models.SalaryCurrency (candidates không import jobs - xem quy tắc phụ thuộc)
 SALARY_CURRENCIES = ['VND', 'USD']
 
 
 def _years_before(day: date, years: int) -> date:
     try:
         return day.replace(year=day.year - years)
-    except ValueError:  # 29/02 của năm không nhuận
+    except ValueError:
         return day.replace(year=day.year - years, day=28)
 
 
 class CandidateProfileSerializer(serializers.ModelSerializer):
-    """Hồ sơ ứng viên (gộp trường của User và CandidateProfile)."""
-
     full_name = serializers.CharField(source='user.full_name', max_length=150)
     email = serializers.EmailField(source='user.email', read_only=True)
     phone = serializers.CharField(
@@ -99,7 +95,6 @@ class CandidateRegisterSerializer(serializers.Serializer):
 
 
 def build_candidate_profile(user, request=None) -> dict | None:
-    """Phần `profile` của /auth/me/ cho role=candidate (đăng ký vào accounts.registry)."""
     profile = CandidateProfile.objects.filter(user=user).first()
     if profile is None:
         return None

@@ -1,12 +1,3 @@
-"""API trang quản trị hệ thống (frontend: các trang /admin). Chỉ admin hệ thống: role admin hoặc is_staff.
-
-- AdminOverviewView                                số liệu tổng quan
-- AdminUserListView / AdminUserDetailView          người dùng: danh sách, khóa / mở khóa, đổi vai trò
-- AdminCompanyListView / AdminCompanyDetailView    doanh nghiệp: danh sách, xác minh
-- AdminJobListView / AdminJobDetailView            tin tuyển dụng: danh sách, đổi trạng thái
-
-Danh sách chưa phân trang: `results` gồm tối đa LIST_LIMIT mục mới nhất, `count` là tổng số khớp bộ lọc.
-"""
 from drf_spectacular.utils import extend_schema
 from rest_framework.exceptions import NotFound
 from rest_framework.response import Response
@@ -44,16 +35,13 @@ class _AdminView(APIView):
 
 
 class AdminOverviewView(_AdminView):
-    # GET /api/v1/admin/overview/
     @extend_schema(tags=TAG, summary='Số liệu tổng quan, người dùng và doanh nghiệp mới nhất',
                    responses=AdminOverviewSerializer)
     def get(self, request):
         return Response(AdminOverviewSerializer(selectors.overview()).data)
 
 
-# ============================================================================ người dùng
 class AdminUserListView(_AdminView):
-    # GET /api/v1/admin/users/?role=&q=
     @extend_schema(tags=TAG, summary='Danh sách người dùng (mới nhất trước)', parameters=[AdminUserQuerySerializer],
                    responses=AdminUserListSerializer)
     def get(self, request):
@@ -63,7 +51,6 @@ class AdminUserListView(_AdminView):
 
 
 class AdminUserDetailView(_AdminView):
-    # PATCH /api/v1/admin/users/{user_id}/
     @extend_schema(tags=TAG, summary='Khóa / mở khóa tài khoản, đổi vai trò', request=AdminUserUpdateSerializer,
                    responses=AdminUserSerializer)
     def patch(self, request, user_id):
@@ -75,9 +62,7 @@ class AdminUserDetailView(_AdminView):
         return Response(AdminUserSerializer(user).data)
 
 
-# ============================================================================ doanh nghiệp
 class AdminCompanyListView(_AdminView):
-    # GET /api/v1/admin/companies/?status=&q=
     @extend_schema(tags=TAG, summary='Danh sách doanh nghiệp (mới nhất trước)', parameters=[AdminCompanyQuerySerializer],
                    responses=AdminCompanyListSerializer)
     def get(self, request):
@@ -87,7 +72,6 @@ class AdminCompanyListView(_AdminView):
 
 
 class AdminCompanyDetailView(_AdminView):
-    # PATCH /api/v1/admin/companies/{company_id}/
     @extend_schema(tags=TAG, summary='Xác minh / từ chối xác minh doanh nghiệp', request=AdminCompanyUpdateSerializer,
                    responses=AdminCompanyStatusSerializer)
     def patch(self, request, company_id):
@@ -99,9 +83,7 @@ class AdminCompanyDetailView(_AdminView):
         return Response(AdminCompanyStatusSerializer(company).data)
 
 
-# ============================================================================ tin tuyển dụng
 class AdminJobListView(_AdminView):
-    # GET /api/v1/admin/jobs/?status=&q=
     @extend_schema(tags=TAG, summary='Danh sách tin tuyển dụng của mọi công ty (mới nhất trước)',
                    parameters=[AdminJobQuerySerializer], responses=AdminJobListSerializer)
     def get(self, request):
@@ -111,7 +93,6 @@ class AdminJobListView(_AdminView):
 
 
 class AdminJobDetailView(_AdminView):
-    # PATCH /api/v1/admin/jobs/{job_id}/
     @extend_schema(tags=TAG, summary='Đổi trạng thái tin (vd. đóng tin, mở lại tin tạm dừng)',
                    request=AdminJobUpdateSerializer, responses=AdminJobStatusSerializer)
     def patch(self, request, job_id):

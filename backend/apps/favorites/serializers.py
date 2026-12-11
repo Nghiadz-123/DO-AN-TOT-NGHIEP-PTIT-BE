@@ -6,7 +6,6 @@ from apps.jobs.serializers import PublicCompanyListSerializer, PublicJobListSeri
 
 
 class FavoriteJobCreateSerializer(serializers.Serializer):
-    # Tin nháp, tin đã xóa, tin của công ty đã xóa coi như không tồn tại; tin đã đóng vẫn yêu thích được
     job_id = serializers.PrimaryKeyRelatedField(
         source='job',
         queryset=public_job_detail_queryset(),
@@ -25,8 +24,6 @@ class FavoriteCompanyCreateSerializer(serializers.Serializer):
 
 
 class FavoriteJobSerializer(PublicJobListSerializer):
-    """Một tin trong danh sách yêu thích: cùng cấu trúc với danh sách việc làm công khai + thời điểm thêm."""
-
     favorited_at = serializers.DateTimeField(read_only=True, help_text='Thời điểm thêm vào yêu thích')
 
     class Meta(PublicJobListSerializer.Meta):

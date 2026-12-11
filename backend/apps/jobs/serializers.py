@@ -118,7 +118,7 @@ class EmployerJobWriteSerializer(serializers.ModelSerializer):
 
     def validate_deadline(self, value):
         if value is None or (self.instance is not None and value == self.instance.deadline):
-            return value  # không đổi hạn nộp thì không kiểm tra lại (vd. sửa nội dung tin đã đóng)
+            return value
         today = workflow.today()
         if value < today:
             raise serializers.ValidationError('Hạn nộp hồ sơ phải từ hôm nay trở đi.')
@@ -167,7 +167,6 @@ class PublicJobDetailSerializer(PublicJobListSerializer):
         ]
 
 
-# ============================================================================ danh bạ công ty (công khai)
 class PublicCompanyListSerializer(CompanyBriefSerializer):
     location = LocationSerializer(read_only=True, allow_null=True)
     industry = IndustrySerializer(read_only=True, allow_null=True)
@@ -178,7 +177,5 @@ class PublicCompanyListSerializer(CompanyBriefSerializer):
 
 
 class PublicCompanyDetailSerializer(PublicCompanyListSerializer):
-    """Hồ sơ công ty công khai: không gồm mã số thuế, email / điện thoại liên hệ nội bộ."""
-
     class Meta(PublicCompanyListSerializer.Meta):
         fields = PublicCompanyListSerializer.Meta.fields + ['website', 'address', 'founded_year', 'description']

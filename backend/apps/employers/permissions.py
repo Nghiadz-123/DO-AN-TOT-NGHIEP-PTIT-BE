@@ -9,11 +9,6 @@ from .selectors import get_active_recruiter
 
 
 class IsEmployer(RolePermission):
-    """User role=employer, có Recruiter đang hoạt động thuộc một công ty chưa bị xóa.
-
-    Gắn recruiter vào request.recruiter để view dùng lại, không query lần nữa.
-    """
-
     role = UserRole.EMPLOYER
     message = 'Chức năng này chỉ dành cho nhà tuyển dụng.'
 
@@ -29,8 +24,6 @@ class IsEmployer(RolePermission):
 
 
 class CanManageCompany(BasePermission):
-    """Chỉ owner/admin của công ty được sửa hồ sơ công ty; mọi recruiter đều xem được."""
-
     message = 'Chỉ chủ sở hữu hoặc quản trị viên công ty được chỉnh sửa hồ sơ công ty.'
 
     def has_permission(self, request, view):
@@ -38,11 +31,6 @@ class CanManageCompany(BasePermission):
 
 
 class EmployerAccessMixin:
-    """Mixin cho view của nhà tuyển dụng: mọi truy vấn phải giới hạn theo `self.company`.
-
-    Đối tượng của công ty khác trả về 404 (không lộ sự tồn tại), không phải 403.
-    """
-
     permission_classes = [IsEmployer]
 
     @cached_property

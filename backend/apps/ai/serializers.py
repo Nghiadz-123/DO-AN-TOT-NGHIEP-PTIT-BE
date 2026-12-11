@@ -8,7 +8,6 @@ from .prompts.cv_analysis import SCORE_CRITERIA
 from .services.job_recommendation import DEFAULT_LIMIT, MAX_LIMIT
 
 
-# ------------------------------------------------------------------------------------------ phân tích CV
 class ScoreCriterionSerializer(serializers.Serializer):
     key = serializers.ChoiceField(choices=list(SCORE_CRITERIA))
     label = serializers.CharField()
@@ -51,8 +50,6 @@ class CVSuggestionsSerializer(serializers.Serializer):
 
 
 class CVProfileSerializer(serializers.Serializer):
-    """Chỉ dùng cho tài liệu OpenAPI: hồ sơ cấu trúc theo prompts.cv_analysis.CV_SCHEMA."""
-
     full_name = serializers.CharField()
     email = serializers.CharField(allow_null=True)
     phone = serializers.CharField(allow_null=True)
@@ -70,12 +67,10 @@ class CVProfileSerializer(serializers.Serializer):
 
 @extend_schema_field(CVProfileSerializer(allow_null=True))
 class CVProfileField(serializers.JSONField):
-    """Trả nguyên JSON đã lưu nhưng mô tả cấu trúc trong Swagger."""
+    pass
 
 
 class CVAnalysisSerializer(serializers.ModelSerializer):
-    """Kết quả AI mới nhất của một CV. Chức năng chưa chạy thì trường tương ứng là null."""
-
     cv_id = serializers.UUIDField(read_only=True)
     profile = CVProfileField(read_only=True, help_text='Thông tin AI bóc tách từ CV')
     score = serializers.SerializerMethodField()
@@ -112,7 +107,6 @@ class CVAnalysisSerializer(serializers.ModelSerializer):
         }).data
 
 
-# ------------------------------------------------------------------------------------------ gợi ý việc làm
 class AIEvaluationSerializer(serializers.Serializer):
     score = serializers.IntegerField(help_text='Điểm AI đánh giá 0-100')
     matched_skills = serializers.ListField(child=serializers.CharField())
@@ -122,8 +116,6 @@ class AIEvaluationSerializer(serializers.Serializer):
 
 
 class JobRecommendationSerializer(serializers.Serializer):
-    """Một tin được gợi ý (services.job_recommendation.JobRecommendation)."""
-
     job = PublicJobListSerializer()
     score = serializers.IntegerField(help_text='Điểm phù hợp 0-100')
     similarity = serializers.FloatField(help_text='Độ tương đồng nội dung CV - tin (cosine embedding), 0-1')

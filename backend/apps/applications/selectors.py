@@ -12,7 +12,6 @@ RECENT_APPLICATIONS_LIMIT = 6
 
 
 def employer_applications(company):
-    """Hồ sơ nộp vào các tin (chưa xóa) của một công ty. `applied_at` = created_at (tên trường trong API)."""
     return (
         Application.objects.filter(job__company=company, job__deleted_at__isnull=True)
         .select_related('job', 'cv', 'candidate__user', 'candidate__location')
@@ -27,12 +26,10 @@ def employer_application_detail_queryset(company):
 
 
 def employer_job_title(company, job_id) -> str:
-    """Tiêu đề một tin (chưa xóa) của công ty, '' nếu không có. Dùng cho tiêu đề / tên file Excel khi lọc theo tin."""
     return Job.objects.filter(company=company, pk=job_id).values_list('title', flat=True).first() or ''
 
 
 def candidate_applications(candidate):
-    """Hồ sơ một ứng viên đã nộp, gồm cả hồ sơ vào tin đã đóng (vẫn hiển thị để ứng viên theo dõi)."""
     return (
         Application.objects.filter(candidate=candidate)
         .select_related('job__company', 'job__location', 'cv')

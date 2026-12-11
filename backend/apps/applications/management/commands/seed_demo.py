@@ -1,23 +1,3 @@
-"""Tạo dữ liệu demo đa ngành nghề cho môi trường dev.
-
-    python manage.py seed_demo           # bỏ qua nếu đã có dữ liệu demo
-    python manage.py seed_demo --reset   # xóa dữ liệu demo cũ rồi tạo lại
-
-Nhà tuyển dụng demo (mật khẩu 123456, CHỈ dùng cho dev):
-    recruiter@demo.com     - Công ty CP Bán lẻ Sao Việt (bán lẻ; tin kinh doanh, kế toán, nhân sự, IT...)
-    tuyendung@anphat.demo  - Công ty CP Cơ khí Chính xác An Phát (cơ khí - sản xuất, chờ xác minh)
-    tuyendung@hoaan.demo   - Bệnh viện Đa khoa Hòa An (y tế)
-    tuyendung@ngoisao.demo - Hệ thống Anh ngữ Ngôi Sao (giáo dục)
-    hr@bienxanh.demo       - Khách sạn Biển Xanh Nha Trang (du lịch - nhà hàng - khách sạn)
-Ứng viên demo (cùng mật khẩu): candidate@demo.com (kinh doanh), cuc.le@demo.com (kế toán),
-duc.pham@demo.com (cơ khí), ha.hoang@demo.com (điều dưỡng), huy.vu@demo.com, linh.do@demo.com
-candidate@demo.com và ha.hoang@demo.com có sẵn vài việc làm / công ty yêu thích.
-Mọi ứng viên trừ linh.do@demo.com bật công khai CV (trang Tìm ứng viên / Ứng viên phù hợp của NTD).
-Thư mời ứng tuyển: recruiter@demo.com đã gửi 4 thư (3 thư ứng viên đã nộp hồ sơ, 1 thư bị từ chối);
-candidate@demo.com có 1 thư mới chưa xem của Khách sạn Biển Xanh.
-Tài khoản, CV (kèm bóc tách văn bản), thư mời và hồ sơ ứng tuyển được tạo qua đúng service mà API thật sử dụng
-(`register_candidate`, `upload_cv`, `send_invitation`, `submit_application`, `change_status`).
-"""
 import textwrap
 from datetime import timedelta
 from decimal import Decimal
@@ -48,7 +28,6 @@ from common.utils import strip_accents
 DEMO_PASSWORD = '123456'
 MILLION = 1_000_000
 
-# Công ty ở nhiều ngành nghề khác nhau. industry/location: tên ngành, slug tỉnh trong danh mục.
 COMPANIES = [
     {
         'email': 'recruiter@demo.com', 'full_name': 'Trần Thị Bình', 'phone': '0987 654 321',
@@ -117,7 +96,6 @@ COMPANIES = [
     },
 ]
 
-# Email demo của phiên bản dữ liệu cũ (chỉ có công ty IT) - vẫn được xóa khi chạy --reset
 LEGACY_DEMO_EMAILS = ['hr@cloudnine.demo']
 
 BENEFITS = 'Lương tháng 13, thưởng theo hiệu quả công việc\nBảo hiểm đầy đủ theo luật lao động\n' \
@@ -125,8 +103,6 @@ BENEFITS = 'Lương tháng 13, thưởng theo hiệu quả công việc\nBảo h
 
 SAO_VIET, AN_PHAT, HOA_AN, NGOI_SAO, BIEN_XANH = (c['email'] for c in COMPANIES)
 
-# key, email công ty, tiêu đề, ngành nghề, tỉnh, job_type, work_mode, level, lương (triệu), kỹ năng,
-# kinh nghiệm tối thiểu, mô tả, yêu cầu, hạn nộp (+ngày), trạng thái cuối, đăng cách đây (ngày)
 JOBS = [
     ('sales', SAO_VIET, 'Nhân viên kinh doanh khách hàng doanh nghiệp', 'Kinh doanh - Bán hàng', 'ha-noi',
      'full_time', 'onsite', 'staff', (12, 25), ['Bán hàng', 'Đàm phán', 'Chăm sóc khách hàng', 'Tin học văn phòng'], 1,
@@ -229,10 +205,8 @@ JOBS = [
      42, 'published', 21),
 ]
 
-# Số lượng tuyển (mặc định 1)
 HEADCOUNT = {'sales': 5, 'store': 3, 'intern': 2, 'cnc': 10, 'nurse': 3, 'reception': 2}
 
-# key, email, họ tên, sđt, headline, năm KN, level, tỉnh, tóm tắt, kỹ năng, kinh nghiệm, học vấn, tên file CV
 CANDIDATES = [
     ('an', 'candidate@demo.com', 'Nguyễn Văn An', '0912 345 678', 'Nhân viên kinh doanh', '1.5', 'staff', 'ha-noi',
      'Nhân viên kinh doanh hơn 1 năm kinh nghiệm bán hàng B2B, luôn đạt và vượt chỉ tiêu doanh số quý.',
@@ -284,7 +258,6 @@ CANDIDATES = [
      'DoMaiLinh_NhanSu.pdf'),
 ]
 
-# job, ứng viên, nộp cách đây (ngày), các bước pipeline sau khi nộp, thư giới thiệu
 APPLICATIONS = [
     ('sales', 'an', 15, [S.SCREENING],
      'Tôi có hơn 1 năm kinh nghiệm bán hàng B2B và mong muốn phát triển cùng Sao Việt.'),
@@ -301,17 +274,13 @@ APPLICATIONS = [
     ('pharma', 'ha', 16, [S.REJECTED], ''),
 ]
 
-# ứng viên, tin yêu thích, công ty yêu thích (có cả tin đã đóng để thấy trạng thái trên trang Yêu thích)
 FAVORITES = [
     ('an', ['region', 'store', 'warehouse'], [SAO_VIET, BIEN_XANH]),
     ('ha', ['nurse', 'pharma'], [HOA_AN]),
 ]
 
-# Ứng viên không bật công khai CV: chỉ công ty đã nhận hồ sơ của họ mới thấy (Sao Việt)
 PRIVATE_CANDIDATES = {'linh'}
 
-# email NTD, ứng viên, tin, gửi cách đây (ngày), phản hồi, nội dung thư.
-# Phản hồi: None = chưa xem; 'declined' = từ chối sau 1 ngày; 'applied' = ứng viên nộp hồ sơ (có trong APPLICATIONS)
 INVITATIONS = [
     (SAO_VIET, 'cuc', 'acc', 19, 'applied',
      'Chào Cúc, chị là Bình - Trưởng phòng Nhân sự Công ty CP Bán lẻ Sao Việt. Kinh nghiệm kế toán tổng hợp và quyết '
@@ -363,7 +332,6 @@ class Command(BaseCommand):
             recruiters = self._create_employers()
             jobs = self._create_jobs(recruiters)
             candidates = self._create_candidates()
-            # Thư mời gửi trước khi ứng viên nộp hồ sơ (đã nộp thì không mời được nữa)
             invitations = self._create_invitations(jobs, candidates, recruiters)
             count = self._create_applications(jobs, candidates, recruiters)
             self._mark_invitations_applied(invitations)
@@ -376,7 +344,6 @@ class Command(BaseCommand):
         self.stdout.write(f'Nhà tuyển dụng: recruiter@demo.com / {DEMO_PASSWORD} (hoặc tuyendung@anphat.demo, ...)')
         self.stdout.write(f'Ứng viên: candidate@demo.com / {DEMO_PASSWORD} (hoặc cuc.le@demo.com, ...)')
 
-    # ------------------------------------------------------------------ reset
     def _reset(self, emails):
         users = User.objects.filter(email__in=emails)
         companies = Company.all_objects.filter(recruiters__user__in=users).distinct()
@@ -391,7 +358,7 @@ class Command(BaseCommand):
             if folder and folder.is_dir() and not any(folder.iterdir()):
                 try:
                     folder.rmdir()
-                except OSError:  # Windows/OneDrive có thể đang giữ thư mục; thư mục rỗng để lại không ảnh hưởng
+                except OSError:
                     pass
         Recruiter.objects.filter(company_id__in=company_ids).delete()
         for company in Company.all_objects.filter(id__in=company_ids):
@@ -400,7 +367,6 @@ class Command(BaseCommand):
         users.delete()
         self.stdout.write('Đã xóa dữ liệu demo cũ.')
 
-    # ------------------------------------------------------------------ employers & jobs
     def _create_employers(self):
         recruiters = {}
         for spec in COMPANIES:
@@ -446,7 +412,6 @@ class Command(BaseCommand):
             jobs[key] = job
         return jobs
 
-    # ------------------------------------------------------------------ candidates & CV
     def _create_candidates(self):
         candidates = {}
         for (key, email, full_name, phone, headline, years, level, location, summary, skills, experience, education,
@@ -466,7 +431,6 @@ class Command(BaseCommand):
                 ('heading', 'KINH NGHIEM'), *[('text', f'- {line}') for line in experience],
                 ('heading', 'HOC VAN'), ('text', education),
             ])
-            # Bóc tách văn bản chạy sau khi transaction của lệnh commit (như khi upload qua API)
             cv = cv_services.upload_cv(
                 candidate=profile, file=ContentFile(pdf, name=filename), mime_type=CVMimeType.PDF,
                 title=f'CV {headline}', language='vi',
@@ -474,7 +438,6 @@ class Command(BaseCommand):
             candidates[key] = (profile, cv)
         return candidates
 
-    # ------------------------------------------------------------------ applications
     def _create_applications(self, jobs, candidates, recruiters):
         now = timezone.now()
         for job_key, candidate_key, days_ago, steps, cover_letter in APPLICATIONS:
@@ -489,7 +452,6 @@ class Command(BaseCommand):
                     application, to_status=step, by=recruiter_user, note=STEP_NOTES[step],
                     rejection_reason=REJECTION_REASON if step == S.REJECTED else '',
                 )
-            # Dàn mốc thời gian về quá khứ cho timeline giống thật
             applied_at = now - timedelta(days=days_ago, hours=3)
             history = list(application.status_history.order_by('id'))
             for index, entry in enumerate(history):
@@ -501,7 +463,6 @@ class Command(BaseCommand):
             )
         return len(APPLICATIONS)
 
-    # ------------------------------------------------------------------ favorites
     def _create_favorites(self, jobs, candidates, recruiters):
         count = 0
         for candidate_key, job_keys, company_emails in FAVORITES:
@@ -512,7 +473,6 @@ class Command(BaseCommand):
                 count += favorite_services.add_favorite_company(profile, recruiters[email].company)
         return count
 
-    # ------------------------------------------------------------------ thư mời ứng tuyển
     def _create_invitations(self, jobs, candidates, recruiters):
         now = timezone.now()
         invitations = []
@@ -522,7 +482,6 @@ class Command(BaseCommand):
             )
             if response == 'declined':
                 invitation = invitation_services.decline_invitation(invitation)
-            # Dàn mốc thời gian về quá khứ: ứng viên xem thư sau 2 giờ, từ chối sau 1 ngày
             sent_at = now - timedelta(days=days_ago)
             Invitation.objects.filter(pk=invitation.pk).update(
                 created_at=sent_at,
@@ -533,8 +492,6 @@ class Command(BaseCommand):
         return invitations
 
     def _mark_invitations_applied(self, invitations):
-        # Chuyển "đã ứng tuyển" ngay thay vì chờ event sau commit, để đặt mốc thời gian theo hồ sơ đã nộp
-        # (event sau commit gặp thư đã chuyển thì bỏ qua)
         for invitation, response in invitations:
             if response != 'applied':
                 continue
@@ -546,12 +503,10 @@ class Command(BaseCommand):
             )
 
 
-# ---------------------------------------------------------------------- PDF tối giản (không cần thư viện)
 _PDF_STYLES = {'name': ('F2', 20), 'title': ('F1', 13), 'heading': ('F2', 12), 'text': ('F1', 10)}
 
 
 def build_pdf(blocks) -> bytes:
-    """PDF 1 trang, font Helvetica chuẩn. Font chuẩn không có dấu tiếng Việt nên nội dung được bỏ dấu."""
     lines, y = [], 800
     for style, text in blocks:
         font, size = _PDF_STYLES[style]

@@ -1,4 +1,3 @@
-"""Truy vấn đọc của trang quản trị hệ thống (toàn bộ dữ liệu, không giới hạn theo công ty / ứng viên)."""
 from django.db.models import Q
 
 from apps.accounts.models import User, UserRole
@@ -6,12 +5,11 @@ from apps.applications.models import Application
 from apps.employers.models import Company, VerificationStatus
 from apps.jobs.models import Job, JobStatus
 
-RECENT_LIMIT = 5  # số người dùng / doanh nghiệp mới nhất trên trang tổng quan
-LIST_LIMIT = 100  # danh sách chưa phân trang: chỉ trả các mục mới nhất (kèm tổng số)
+RECENT_LIMIT = 5
+LIST_LIMIT = 100
 
 
 def overview() -> dict:
-    """Số liệu toàn hệ thống và người dùng / doanh nghiệp mới nhất."""
     return {
         'total_users': User.objects.count(),
         'candidates_count': User.objects.filter(role=UserRole.CANDIDATE).count(),
@@ -27,7 +25,6 @@ def overview() -> dict:
 
 
 def users(*, role: str = '', search: str = ''):
-    """Người dùng, mới nhất trước. `search`: email, họ tên hoặc số điện thoại."""
     qs = User.objects.order_by('-created_at')
     if role:
         qs = qs.filter(role=role)
@@ -37,7 +34,6 @@ def users(*, role: str = '', search: str = ''):
 
 
 def companies(*, verification_status: str = '', search: str = ''):
-    """Doanh nghiệp (chưa xóa), mới nhất trước. `search`: tên doanh nghiệp."""
     qs = Company.objects.order_by('-created_at')
     if verification_status:
         qs = qs.filter(verification_status=verification_status)
@@ -47,7 +43,6 @@ def companies(*, verification_status: str = '', search: str = ''):
 
 
 def jobs(*, status: str = '', search: str = ''):
-    """Tin tuyển dụng (chưa xóa) của mọi công ty, mới nhất trước. `status` là trạng thái lưu trong DB."""
     qs = Job.objects.select_related('company').order_by('-created_at')
     if status:
         qs = qs.filter(status=status)

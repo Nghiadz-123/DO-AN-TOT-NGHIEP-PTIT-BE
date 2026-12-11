@@ -1,10 +1,7 @@
-"""Dữ liệu danh mục ban đầu: tỉnh/thành, ngành nghề, kỹ năng phổ biến."""
 from django.db import migrations
 
 from common.utils import vn_slugify
 
-# 34 đơn vị hành chính cấp tỉnh (Nghị quyết 202/2025/QH15, hiệu lực 01/07/2025).
-# 6 thành phố trực thuộc trung ương đứng đầu, sau đó 28 tỉnh theo thứ tự chữ cái.
 LOCATIONS = [
     'Hà Nội', 'Hồ Chí Minh', 'Đà Nẵng', 'Hải Phòng', 'Cần Thơ', 'Huế',
     'An Giang', 'Bắc Ninh', 'Cà Mau', 'Cao Bằng', 'Đắk Lắk', 'Điện Biên', 'Đồng Nai', 'Đồng Tháp',
@@ -13,7 +10,6 @@ LOCATIONS = [
     'Thái Nguyên', 'Thanh Hóa', 'Tuyên Quang', 'Vĩnh Long',
 ]
 
-# (tên, tên ngành cha)
 INDUSTRIES = [
     ('Công nghệ thông tin', None),
     ('Phát triển phần mềm', 'Công nghệ thông tin'),
@@ -32,7 +28,6 @@ INDUSTRIES = [
     ('Tư vấn - Dịch vụ doanh nghiệp', None),
 ]
 
-# (tên, nhóm, aliases)
 SKILLS = [
     ('Python', 'technical', ['Python3']),
     ('Java', 'technical', []),
@@ -115,7 +110,6 @@ SKILLS = [
 
 
 def skill_slug(name):
-    # Giữ đồng bộ với apps.catalog.services.skill_slug (có test kiểm tra)
     text = ' '.join(name.split()).lower().replace('+', ' plus ').replace('#', ' sharp ').replace('.', ' dot ')
     return vn_slugify(text, 120)
 

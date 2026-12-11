@@ -24,13 +24,12 @@ def register_payload(**overrides):
     return data
 
 
-# ---------------------------------------------------------------- đăng ký
 def test_register_candidate_creates_user_and_empty_profile(api_client):
     res = api_client.post(REGISTER, register_payload(), format='json')
 
     assert res.status_code == 201
     assert {'access', 'refresh', 'user'} <= res.data.keys()
-    user = User.objects.get(email='cuc.le@example.com')  # email được chuẩn hóa chữ thường
+    user = User.objects.get(email='cuc.le@example.com')
     assert user.role == UserRole.CANDIDATE
     assert user.candidate_profile.headline == ''
     profile = res.data['user']['profile']
@@ -78,7 +77,6 @@ def test_register_required_fields(api_client, field):
     assert field in res.data['errors']
 
 
-# ---------------------------------------------------------------- phân quyền
 def test_employer_cannot_use_candidate_api(employer_client):
     res = employer_client.get(PROFILE)
 
@@ -103,7 +101,6 @@ def test_profile_requires_authentication(api_client):
     assert api_client.get(PROFILE).status_code == 401
 
 
-# ---------------------------------------------------------------- hồ sơ
 def test_get_profile(candidate_client, candidate):
     res = candidate_client.get(PROFILE)
 
@@ -134,7 +131,6 @@ def test_update_profile(candidate_client, candidate):
     assert res.data['years_of_experience'] == 3
     profile = CandidateProfile.objects.get(pk=candidate.pk)
     assert (profile.user.phone, profile.current_level, profile.is_public) == ('0987654321', 'staff', True)
-    # Thông tin hiển thị lên /auth/me/
     assert candidate_client.get('/api/v1/auth/me/').data['profile']['headline'] == 'Backend Developer | 3 năm Python'
 
 

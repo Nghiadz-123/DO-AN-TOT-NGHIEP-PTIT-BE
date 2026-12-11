@@ -1,9 +1,3 @@
-"""Mở rộng danh mục cho nền tảng tuyển dụng đa ngành nghề (không chỉ công nghệ thông tin).
-
-- Ngành nghề: bổ sung các ngành phổ biến; gộp 2 ngành con của CNTT về "Công nghệ thông tin" để CNTT
-  là một ngành ngang hàng các ngành khác; đổi tên vài ngành cho rõ phạm vi.
-- Kỹ năng: bổ sung kỹ năng của kinh doanh, marketing, kế toán, nhân sự, kỹ thuật, y tế, giáo dục, dịch vụ...
-"""
 import importlib
 
 from django.db import migrations
@@ -15,7 +9,6 @@ skill_slug = importlib.import_module('apps.catalog.migrations.0002_seed_catalog'
 IT_INDUSTRY = 'Công nghệ thông tin'
 MERGED_INTO_IT = ['Phát triển phần mềm', 'Trí tuệ nhân tạo & Dữ liệu']
 
-# tên cũ -> tên mới
 RENAMED_INDUSTRIES = {
     'Viễn thông': 'Điện tử - Viễn thông',
     'Sản xuất': 'Sản xuất - Vận hành',
@@ -44,9 +37,7 @@ NEW_INDUSTRIES = [
     'Lao động phổ thông',
 ]
 
-# (tên, nhóm, aliases). Tên không chứa dấu phẩy (frontend tách nhiều kỹ năng theo dấu phẩy).
 NEW_SKILLS = [
-    # Kinh doanh - Chăm sóc khách hàng
     ('Bán hàng', 'domain', ['Sales', 'Kỹ năng bán hàng']),
     ('Telesales', 'domain', ['Bán hàng qua điện thoại']),
     ('Đàm phán', 'soft', ['Negotiation', 'Thương lượng']),
@@ -54,7 +45,6 @@ NEW_SKILLS = [
     ('Phát triển thị trường', 'domain', ['Business Development']),
     ('Quản lý cửa hàng', 'domain', ['Store Management']),
     ('CRM', 'tool', ['Customer Relationship Management']),
-    # Marketing - Truyền thông - Thiết kế
     ('Digital Marketing', 'domain', ['Marketing online']),
     ('Content Marketing', 'domain', ['Viết content', 'Copywriting']),
     ('SEO', 'domain', ['Search Engine Optimization']),
@@ -68,7 +58,6 @@ NEW_SKILLS = [
     ('Illustrator', 'tool', ['Adobe Illustrator']),
     ('Dựng video', 'technical', ['Video Editing', 'Edit video']),
     ('Chụp ảnh', 'technical', ['Photography']),
-    # Văn phòng - Nhân sự - Kế toán - Tài chính - Pháp lý
     ('Tin học văn phòng', 'tool', ['MS Office', 'Microsoft Office']),
     ('Word', 'tool', ['Microsoft Word']),
     ('PowerPoint', 'tool', ['Microsoft PowerPoint']),
@@ -87,7 +76,6 @@ NEW_SKILLS = [
     ('Tư vấn tài chính', 'domain', ['Financial Advisory']),
     ('Tư vấn pháp lý', 'domain', ['Legal Advisory']),
     ('Soạn thảo hợp đồng', 'domain', ['Contract Drafting']),
-    # Kỹ thuật - Sản xuất - Xây dựng
     ('AutoCAD', 'tool', ['CAD']),
     ('SolidWorks', 'tool', []),
     ('Revit', 'tool', ['Autodesk Revit']),
@@ -103,32 +91,27 @@ NEW_SKILLS = [
     ('An toàn lao động', 'domain', ['HSE', 'An toàn vệ sinh lao động']),
     ('Giám sát thi công', 'domain', ['Giám sát công trình']),
     ('Dự toán công trình', 'domain', ['Dự toán', 'Bóc tách khối lượng']),
-    # Logistics - Xuất nhập khẩu - Vận tải
     ('Thủ tục hải quan', 'domain', ['Khai báo hải quan', 'Customs Clearance']),
     ('Chứng từ xuất nhập khẩu', 'domain', ['Chứng từ XNK', 'Import-Export Documentation']),
     ('Quản lý kho', 'domain', ['Warehouse Management', 'Thủ kho']),
     ('Quản lý chuỗi cung ứng', 'domain', ['Supply Chain', 'SCM']),
     ('Giấy phép lái xe B2', 'domain', ['Bằng lái B2', 'Bằng B2']),
     ('Giấy phép lái xe C', 'domain', ['Bằng lái C', 'Bằng C']),
-    # Y tế - Dược
     ('Điều dưỡng', 'technical', ['Chăm sóc người bệnh', 'Nursing']),
     ('Sơ cấp cứu', 'technical', ['First Aid', 'Cấp cứu']),
     ('Tư vấn dược', 'domain', ['Dược lâm sàng', 'Pharmacy']),
     ('Chứng chỉ hành nghề dược', 'domain', ['CCHN dược']),
     ('Xét nghiệm', 'technical', ['Kỹ thuật viên xét nghiệm']),
-    # Giáo dục
     ('Giảng dạy', 'domain', ['Teaching', 'Dạy học']),
     ('Soạn giáo án', 'domain', ['Lesson Planning']),
     ('IELTS', 'language', []),
     ('TOEIC', 'language', []),
-    # Nhà hàng - Khách sạn - Du lịch
     ('Lễ tân', 'domain', ['Receptionist', 'Front Office']),
     ('Nấu ăn', 'technical', ['Đầu bếp', 'Chef']),
     ('Pha chế', 'technical', ['Bartender', 'Barista']),
     ('Phục vụ nhà hàng', 'domain', ['Waiter', 'F&B Service']),
     ('Buồng phòng', 'domain', ['Housekeeping']),
     ('Hướng dẫn du lịch', 'domain', ['Tour Guide']),
-    # Kỹ năng mềm - Quản lý - Ngoại ngữ
     ('Thuyết trình', 'soft', ['Presentation']),
     ('Lãnh đạo', 'soft', ['Leadership', 'Quản lý đội nhóm']),
     ('Quản lý dự án', 'domain', ['Project Management']),
@@ -151,7 +134,6 @@ def forwards(apps, schema_editor):
         child = Industry.objects.filter(slug=vn_slugify(name)).first()
         if child is None:
             continue
-        # Chuyển tin tuyển dụng / công ty (kể cả bản đã xóa mềm) sang ngành cha trước khi xóa ngành con
         Job._base_manager.filter(industry=child).update(industry=it)
         Company._base_manager.filter(industry=child).update(industry=it)
         child.delete()
@@ -176,5 +158,4 @@ class Migration(migrations.Migration):
         ('employers', '0001_initial'),
     ]
 
-    # Không hoàn tác: ngành con đã gộp không tách lại được
     operations = [migrations.RunPython(forwards, migrations.RunPython.noop)]

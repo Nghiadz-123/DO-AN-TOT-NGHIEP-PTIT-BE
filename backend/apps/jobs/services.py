@@ -1,4 +1,3 @@
-"""Nghiệp vụ tin tuyển dụng (các thao tác ghi). View chỉ validate input rồi gọi vào đây."""
 from django.conf import settings
 from django.db import transaction
 from django.db.models import F
@@ -39,7 +38,6 @@ def update_job(job: Job, *, data: dict, skills: list[dict] | None = None) -> Job
 
 
 def set_job_skills(job: Job, skills: list[dict]) -> bool:
-    """Thay toàn bộ kỹ năng yêu cầu theo đúng thứ tự nhập. Trả về True nếu có thay đổi."""
     desired = {}
     for item, skill in zip(skills, resolve_skills(item['name'] for item in skills)):
         if skill is not None and skill.id not in desired:
@@ -58,11 +56,10 @@ def set_job_skills(job: Job, skills: list[dict]) -> bool:
 
 @transaction.atomic
 def publish_job(job: Job, *, by) -> Job:
-    """Đăng tin (từ nháp), tiếp tục tuyển (từ tạm dừng) hoặc mở lại (từ đã đóng)."""
     _ensure_can(workflow.PUBLISH, job)
     _ensure_publishable(job)
     if job.status != JobStatus.PAUSED or job.published_at is None:
-        job.published_at = timezone.now()  # đăng mới / mở lại: tin nổi lên đầu danh sách
+        job.published_at = timezone.now()
     job.status = JobStatus.PUBLISHED
     job.closed_at = None
     job.save(update_fields=['status', 'published_at', 'closed_at', 'updated_at'])
@@ -91,7 +88,6 @@ def close_job(job: Job, *, by) -> Job:
 
 @transaction.atomic
 def delete_job(job: Job, *, by) -> None:
-    """Xóa mềm. Tin đã có hồ sơ ứng tuyển thì chỉ được đóng, để không mất dấu ứng viên."""
     if job.applications.exists():
         raise BusinessError(
             'Tin đã có hồ sơ ứng tuyển nên không thể xóa. Hãy đóng tin để ngừng nhận hồ sơ.',
@@ -119,7 +115,7 @@ def _ensure_can(action: str, job: Job) -> None:
 def _ensure_publishable(job: Job) -> None:
     if job.deadline and job.deadline < workflow.today():
         raise BusinessError('Hạn nộp hồ sơ đã qua. Vui lòng cập nhật hạn nộp trước khi đăng tin.', code='deadline_passed')
-    if not JobSkill.objects.filter(job=job).exists():  # không dùng job.job_skills: có thể là cache prefetch
+    if not JobSkill.objects.filter(job=job).exists():
         raise BusinessError('Cần ít nhất một kỹ năng yêu cầu trước khi đăng tin.', code='skills_required')
     if settings.EMPLOYER_REQUIRE_VERIFIED_COMPANY and not job.company.is_verified:
         raise BusinessError(

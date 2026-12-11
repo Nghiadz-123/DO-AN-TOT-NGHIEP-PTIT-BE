@@ -2,8 +2,6 @@ from django.contrib.auth.base_user import BaseUserManager
 
 
 class UserManager(BaseUserManager):
-    """Tạo user bằng email; email luôn được lưu dạng chữ thường."""
-
     use_in_migrations = True
 
     @staticmethod
@@ -14,7 +12,7 @@ class UserManager(BaseUserManager):
         if not email:
             raise ValueError('Email là bắt buộc.')
         user = self.model(email=self.normalize_email_address(email), **extra_fields)
-        user.set_password(password)  # password=None -> mật khẩu không dùng được (không đăng nhập)
+        user.set_password(password)
         user.save(using=self._db)
         return user
 

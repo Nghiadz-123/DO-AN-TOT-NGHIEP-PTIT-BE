@@ -20,8 +20,6 @@ def url(application_id, action=None):
 
 @pytest.fixture
 def make_cv(candidate):
-    """CV tải lên qua đúng service của API upload."""
-
     def factory(title='CV', is_default=False, owner=None):
         from django.core.files.base import ContentFile
 
@@ -34,7 +32,6 @@ def make_cv(candidate):
     return factory
 
 
-# ---------------------------------------------------------------- nộp hồ sơ
 def test_apply_with_selected_cv(candidate_client, candidate, make_cv, make_job, employer_client):
     make_cv('CV mặc định')
     chosen = make_cv('CV Backend')
@@ -55,7 +52,6 @@ def test_apply_with_selected_cv(candidate_client, candidate, make_cv, make_job, 
     job.refresh_from_db()
     assert job.application_count == 1
 
-    # Nhà tuyển dụng thấy hồ sơ mới cùng đúng CV ứng viên chọn
     employer_item = employer_client.get('/api/v1/employer/applications/').data['results'][0]
     assert employer_item['candidate']['id'] == str(candidate.id)
     assert employer_item['cv']['id'] == str(chosen.id)
@@ -141,13 +137,12 @@ def test_cannot_apply_twice(candidate_client, make_cv, make_job):
 
 
 def test_cv_not_parsed_yet_can_still_be_submitted(candidate_client, make_cv, make_job):
-    cv = make_cv()  # không chạy callback sau commit -> CV vẫn ở trạng thái pending
+    cv = make_cv()
     assert cv.parse_status == 'pending'
 
     assert candidate_client.post(APPS, {'job_id': str(make_job().id)}, format='json').status_code == 201
 
 
-# ---------------------------------------------------------------- theo dõi hồ sơ
 def test_list_is_scoped_filtered_and_hides_employer_data(
     candidate_client, candidate, make_cv, make_job, make_application, recruiter
 ):
@@ -157,7 +152,7 @@ def test_list_is_scoped_filtered_and_hides_employer_data(
     services.change_status(rejected, to_status='screening', by=recruiter.user, note='Ghi chú nội bộ')
     services.change_status(rejected, to_status='rejected', by=recruiter.user, rejection_reason='Lý do nội bộ')
     services.rate_application(rejected, rating=2)
-    make_application(make_job(title='Tin của người khác'))  # hồ sơ của ứng viên khác
+    make_application(make_job(title='Tin của người khác'))
 
     def titles(query=''):
         return sorted(a['job']['title'] for a in candidate_client.get(APPS + query).data['results'])
@@ -165,7 +160,7 @@ def test_list_is_scoped_filtered_and_hides_employer_data(
     assert titles() == ['Java Developer', 'Python Developer']
     assert titles('?status=rejected') == ['Java Developer']
     assert titles('?status=applied,screening') == ['Python Developer']
-    assert titles('?q=acme') == ['Java Developer', 'Python Developer']  # theo tên công ty
+    assert titles('?q=acme') == ['Java Developer', 'Python Developer']
     assert titles('?q=java') == ['Java Developer']
 
     detail = candidate_client.get(url(rejected.id)).data
@@ -194,7 +189,6 @@ def test_closed_job_application_still_listed(candidate_client, candidate, make_c
     assert item['job']['status'] == 'closed'
 
 
-# ---------------------------------------------------------------- rút hồ sơ
 def test_withdraw_application(candidate_client, candidate, make_cv, make_job, employer_client):
     application = services.submit_application(candidate=candidate, job=make_job(), cv=make_cv())
 
@@ -202,7 +196,6 @@ def test_withdraw_application(candidate_client, candidate, make_cv, make_job, em
 
     assert res.status_code == 200
     assert (res.data['status'], res.data['can_withdraw']) == ('withdrawn', False)
-    # NTD thấy hồ sơ đã rút, lý do rút trong lịch sử, và không còn thao tác pipeline nào
     employer_view = employer_client.get(f'/api/v1/employer/applications/{application.id}/').data
     assert employer_view['status'] == 'withdrawn'
     assert employer_view['allowed_transitions'] == []
@@ -253,7 +246,6 @@ def test_employer_cannot_use_candidate_application_api(employer_client):
 
 
 def test_end_to_end_register_upload_apply(api_client, make_job, django_capture_on_commit_callbacks):
-    """Luồng đầy đủ như frontend: đăng ký -> tải CV -> ứng tuyển -> theo dõi."""
     from django.core.files.uploadedfile import SimpleUploadedFile
 
     from conftest import PASSWORD

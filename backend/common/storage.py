@@ -1,10 +1,3 @@
-"""Abstraction lưu file.
-
-- File công khai (logo): storage mặc định của Django (MEDIA_ROOT, có URL công khai).
-- File riêng tư (CV - dữ liệu cá nhân): PrivateMediaStorage, không có URL công khai,
-  chỉ trả về qua API sau khi kiểm tra quyền. Khi lên production có thể thay bằng
-  bucket S3/MinIO private mà không phải sửa model.
-"""
 from django.conf import settings
 from django.core.files.storage import FileSystemStorage
 from django.utils.functional import cached_property
@@ -20,5 +13,4 @@ class PrivateMediaStorage(FileSystemStorage):
 
 
 def private_storage():
-    # Truyền callable vào FileField(storage=...) để migration không phụ thuộc đường dẫn cụ thể
     return PrivateMediaStorage()

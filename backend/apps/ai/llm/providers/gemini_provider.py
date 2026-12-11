@@ -1,10 +1,3 @@
-"""Gemini qua thư viện google-genai, cùng cách gọi với prototype TestAI/llm.py.
-
-- GEMINI_CHAT_MODEL có thể gồm nhiều model (cách nhau dấu phẩy): model đầu quá tải, hết quota hoặc không
-  tồn tại thì tự chuyển sang model sau.
-- Lỗi tạm thời (429, 5xx) được thử lại với thời gian chờ tăng dần; số lần ít hơn TestAI vì ứng viên đang chờ
-  response của API.
-"""
 import logging
 import time
 
@@ -18,12 +11,11 @@ from ..schemas import parse_json
 
 logger = logging.getLogger(__name__)
 
-RETRY_STATUS = {429, 500, 502, 503, 504}  # quá tải / vượt quota tạm thời
-FALLBACK_STATUS = RETRY_STATUS | {404}  # 404: model không tồn tại với API key này
-RETRY_BASE_DELAY = 2  # giây, nhân đôi sau mỗi lần thử lại
-ATTEMPTS_WITH_FALLBACK = 2  # còn model dự phòng thì không chờ lâu
+RETRY_STATUS = {429, 500, 502, 503, 504}
+FALLBACK_STATUS = RETRY_STATUS | {404}
+RETRY_BASE_DELAY = 2
+ATTEMPTS_WITH_FALLBACK = 2
 ATTEMPTS_LAST_MODEL = 3
-# batchEmbedContents nhận tối đa 100 đoạn văn bản mỗi lần gọi
 EMBED_BATCH_SIZE = 100
 
 
@@ -42,7 +34,6 @@ class GeminiProvider(LLMProvider):
             system_instruction=system,
             response_mime_type='application/json',
             temperature=0.2,
-            # Không dùng function calling: tắt để SDK không ghi log "AFC is enabled" mỗi lần gọi
             automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
         )
         response, model = self._generate(user, config)
@@ -85,14 +76,13 @@ class GeminiProvider(LLMProvider):
                 if is_last or exc.code not in FALLBACK_STATUS:
                     raise _translate(exc, model) from exc
                 logger.warning('[AI] %s lỗi %s, chuyển sang %s', model, exc.code, self.chat_models[index + 1])
-            except httpx.HTTPError as exc:  # hết thời gian chờ / lỗi mạng
+            except httpx.HTTPError as exc:
                 if is_last:
                     raise AIUnavailableError() from exc
                 logger.warning('[AI] %s lỗi mạng (%s), chuyển sang %s', model, exc, self.chat_models[index + 1])
 
 
 def _with_retry(fn, *, attempts: int, **kwargs):
-    """Gọi lại với thời gian chờ tăng dần (2, 4s...) khi server báo lỗi tạm thời."""
     for attempt in range(1, attempts + 1):
         try:
             return fn(**kwargs)
@@ -105,7 +95,6 @@ def _with_retry(fn, *, attempts: int, **kwargs):
 
 
 def _translate(exc: errors.APIError, model: str) -> AIError:
-    """Đổi lỗi của Gemini thành lỗi có thông điệp cho người dùng."""
     message = str(exc)
     if exc.code in (401, 403) or (exc.code == 400 and 'api key' in message.lower()):
         return AINotConfiguredError('API key Gemini không hợp lệ hoặc không có quyền dùng model đã cấu hình.')

@@ -38,11 +38,10 @@ def sales_job(make_job):
 
 def test_suggestions_are_ranked_and_explained(employer_client, sales_job, make_talent):
     hanoi = Location.objects.get(slug='ha-noi')
-    # CV PDF font chuẩn mất dấu tiếng Việt: "ban hang" vẫn khớp kỹ năng "Bán hàng"
     make_talent('Kinh nghiem ban hang B2B, DAM PHAN hop dong, thanh thao Excel', full_name='An', current_level='staff',
                 location=hanoi)
     make_talent('Ky nang: Excel', full_name='Bình')
-    make_talent('Lap trinh Python, Django', full_name='Cường')  # không khớp kỹ năng nào: không hiện
+    make_talent('Lap trinh Python, Django', full_name='Cường')
 
     res = employer_client.get(url(sales_job))
 
@@ -57,7 +56,6 @@ def test_suggestions_are_ranked_and_explained(employer_client, sales_job, make_t
     assert best['application_id'] is None and best['invitation'] is None
     assert best['cv']['parse_status'] == 'completed'
     assert 'email' not in best['candidate']
-    # Bình: 1/3 kỹ năng (20) + kinh nghiệm (20) + chưa khai cấp bậc, địa điểm (5 + 5)
     assert weak['score'] == 50
     assert weak['missing_skills'] == ['Bán hàng', 'Đàm phán']
     assert 'Thiếu kỹ năng bắt buộc: Bán hàng, Đàm phán' in weak['reasons']
@@ -65,12 +63,12 @@ def test_suggestions_are_ranked_and_explained(employer_client, sales_job, make_t
 
 def test_skill_matching_uses_aliases_and_whole_words(employer_client, make_job, make_talent):
     job = make_job(skills=('React', 'Java'))
-    make_talent('3 nam lam viec voi ReactJS va JavaScript', full_name='Frontend')  # ReactJS là tên gọi khác của React
+    make_talent('3 nam lam viec voi ReactJS va JavaScript', full_name='Frontend')
 
     item = employer_client.get(url(job)).data['results'][0]
 
     assert item['matched_skills'] == ['React']
-    assert item['missing_skills'] == ['Java']  # "JavaScript" không được tính là "Java"
+    assert item['missing_skills'] == ['Java']
 
 
 def test_only_discoverable_candidates_are_suggested(employer_client, sales_job, make_talent, make_job, other_recruiter):
@@ -114,7 +112,7 @@ def test_includes_invitation_of_the_job(employer_client, recruiter, sales_job, m
     profile, _ = make_talent('ban hang')
     invitation_services.send_invitation(recruiter=recruiter, candidate=profile, job=make_job(), message='Mời')
 
-    assert employer_client.get(url(sales_job)).data['results'][0]['invitation'] is None  # thư của tin khác
+    assert employer_client.get(url(sales_job)).data['results'][0]['invitation'] is None
 
     invitation = invitation_services.send_invitation(recruiter=recruiter, candidate=profile, job=sales_job, message='Mời')
     item = employer_client.get(url(sales_job)).data['results'][0]
@@ -148,7 +146,6 @@ def test_talent_pool_search_and_filters(employer_client, make_talent):
     make_talent('Ke toan tong hop, MISA', full_name='Lê Cúc', headline='Kế toán', current_level='staff', location=hanoi)
     make_talent('Ban hang B2B', full_name='Trần An', headline='Nhân viên kinh doanh', current_level='manager')
 
-    # Nội dung CV PDF mất dấu tiếng Việt vẫn tìm được bằng từ khóa có dấu
     assert names(employer_client.get(pool_url('?q=tổng hợp'))) == ['Lê Cúc']
     assert names(employer_client.get(pool_url('?q=kinh doanh'))) == ['Trần An']
     assert names(employer_client.get(pool_url(f'?location_id={hanoi.id}'))) == ['Lê Cúc']
@@ -171,7 +168,6 @@ def test_talent_pool_orders_by_cv_update_and_shows_latest_invitation(employer_cl
     assert names(res) == ['Mới', 'Cũ']
     assert res.data['results'][1]['invitation']['id'] == str(latest.id)
     assert res.data['results'][1]['invitation']['job']['title'] == 'Thủ kho'
-    # Thư của công ty khác không hiện
     assert client_for(other_recruiter.user).get(pool_url()).data['results'][1]['invitation'] is None
 
 
@@ -199,5 +195,4 @@ def test_view_cv_of_discoverable_candidate(employer_client, other_recruiter, sal
     assert 'attachment' in employer_client.get(cv_url(public) + '?download=1')['Content-Disposition']
     assert employer_client.get(cv_url(private)).status_code == 404
     assert employer_client.get(cv_url(applicant)).status_code == 200
-    # Công ty khác không thấy ứng viên chỉ ứng tuyển vào ACME
     assert client_for(other_recruiter.user).get(cv_url(applicant)).status_code == 404

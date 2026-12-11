@@ -42,9 +42,9 @@ def test_public_filters(api_client, make_job):
     def titles(params):
         return [j['title'] for j in api_client.get(PUBLIC, params).data['results']]
 
-    assert titles({'q': 'misa'}) == ['Kế toán trưởng']  # tìm theo kỹ năng
-    assert titles({'q': 'acme'}) == ['Kế toán trưởng', 'Lập trình viên React']  # tìm theo tên công ty
-    assert titles({'q': 'kiểm toán'}) == ['Kế toán trưởng']  # tìm theo tên ngành nghề
+    assert titles({'q': 'misa'}) == ['Kế toán trưởng']
+    assert titles({'q': 'acme'}) == ['Kế toán trưởng', 'Lập trình viên React']
+    assert titles({'q': 'kiểm toán'}) == ['Kế toán trưởng']
     assert titles({'level': 'staff'}) == ['Lập trình viên React']
     assert titles({'job_type': 'part_time'}) == ['Kế toán trưởng']
     assert titles({'location': 2}) == ['Kế toán trưởng']
@@ -61,7 +61,7 @@ def test_public_filter_by_posted_time(api_client, make_job):
 
     assert titles({'posted_within': '1'}) == ['Mới đăng']
     assert titles({'posted_within': '14'}) == ['Mới đăng', 'Đăng 10 ngày trước']
-    assert api_client.get(PUBLIC, {'posted_within': '2'}).status_code == 400  # chỉ nhận các mốc có sẵn
+    assert api_client.get(PUBLIC, {'posted_within': '2'}).status_code == 400
 
 
 def test_public_list_includes_industry(api_client, make_job):

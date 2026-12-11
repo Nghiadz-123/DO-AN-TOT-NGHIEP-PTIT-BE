@@ -1,7 +1,3 @@
-"""Chọn LLM provider theo settings (LLM_PROVIDER). Đổi provider bằng cấu hình, không phải sửa code nghiệp vụ.
-
-Services luôn gọi `factory.get_llm()` (qua module) để test thay được bằng provider giả.
-"""
 from functools import lru_cache
 
 from django.conf import settings
@@ -22,7 +18,7 @@ def get_llm() -> LLMProvider:
     )
 
 
-@lru_cache(maxsize=4)  # một client cho mỗi cấu hình (lỗi cấu hình không bị cache)
+@lru_cache(maxsize=4)
 def _build(provider, api_key, chat_models, embed_model, timeout) -> LLMProvider:
     if provider not in SUPPORTED_PROVIDERS:
         raise AINotConfiguredError(f'LLM_PROVIDER "{provider}" chưa được hỗ trợ (hiện chỉ có gemini).')

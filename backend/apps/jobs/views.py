@@ -1,9 +1,3 @@
-"""API tin tuyển dụng.
-
-- EmployerJobViewSet     nhà tuyển dụng quản lý tin của công ty (tạo, sửa, đăng, tạm dừng, đóng, xóa)
-- PublicJobViewSet       việc làm công khai cho ứng viên / khách (chỉ đọc)
-- PublicCompanyViewSet   danh bạ công ty công khai (chỉ đọc)
-"""
 from drf_spectacular.utils import extend_schema
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
@@ -32,36 +26,31 @@ COMPANY_TAG = ['Companies (công khai)']
 
 
 class EmployerJobViewSet(EmployerAccessMixin, viewsets.ModelViewSet):
-    """Tin tuyển dụng của công ty mà nhà tuyển dụng đang đăng nhập thuộc về. Tin của công ty khác trả về 404."""
-
     http_method_names = ['get', 'post', 'patch', 'delete', 'head', 'options']
     filterset_class = EmployerJobFilter
     ordering_fields = ['created_at', 'published_at', 'deadline', 'title', 'applicant_count']
     ordering = ['-created_at']
 
     def get_queryset(self):
-        if getattr(self, 'swagger_fake_view', False):  # lúc sinh tài liệu OpenAPI không có user
+        if getattr(self, 'swagger_fake_view', False):
             return Job.objects.none()
         return selectors.employer_jobs(self.company)
 
-    def get_serializer_class(self):  # serializer DRF dùng cho list / retrieve (và form trên Swagger)
+    def get_serializer_class(self):
         if self.action == 'list':
             return EmployerJobListSerializer
         if self.action in ('create', 'partial_update'):
             return EmployerJobWriteSerializer
         return EmployerJobDetailSerializer
 
-    # GET /api/v1/employer/jobs/?q=&status=&job_type=&level=&work_mode=&location=&industry=&ordering=&page=
     @extend_schema(tags=EMPLOYER_TAG, summary='Danh sách tin của công ty', responses=EmployerJobListSerializer(many=True))
     def list(self, request, *args, **kwargs):
         return super().list(request, *args, **kwargs)
 
-    # GET /api/v1/employer/jobs/{id}/
     @extend_schema(tags=EMPLOYER_TAG, summary='Chi tiết tin', responses=EmployerJobDetailSerializer)
     def retrieve(self, request, *args, **kwargs):
         return super().retrieve(request, *args, **kwargs)
 
-    # POST /api/v1/employer/jobs/
     @extend_schema(tags=EMPLOYER_TAG, summary='Tạo tin (lưu nháp hoặc đăng ngay)',
                    request=EmployerJobWriteSerializer, responses={201: EmployerJobDetailSerializer})
     def create(self, request, *args, **kwargs):
@@ -73,7 +62,6 @@ class EmployerJobViewSet(EmployerAccessMixin, viewsets.ModelViewSet):
         )
         return Response(self._detail_data(job), status=status.HTTP_201_CREATED)
 
-    # PATCH /api/v1/employer/jobs/{id}/
     @extend_schema(tags=EMPLOYER_TAG, summary='Sửa nội dung tin',
                    request=EmployerJobWriteSerializer, responses=EmployerJobDetailSerializer)
     def partial_update(self, request, *args, **kwargs):
@@ -83,13 +71,11 @@ class EmployerJobViewSet(EmployerAccessMixin, viewsets.ModelViewSet):
         services.update_job(job, data=body, skills=skills)
         return Response(self._detail_data(job))
 
-    # DELETE /api/v1/employer/jobs/{id}/
     @extend_schema(tags=EMPLOYER_TAG, summary='Xóa tin (chỉ khi chưa có hồ sơ ứng tuyển)', responses={204: None})
     def destroy(self, request, *args, **kwargs):
         services.delete_job(self.get_object(), by=request.user)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
-    # POST /api/v1/employer/jobs/{id}/publish/
     @extend_schema(tags=EMPLOYER_TAG, summary='Đăng / tiếp tục tuyển / mở lại tin', request=None,
                    responses=EmployerJobDetailSerializer)
     @action(detail=True, methods=['post'])
@@ -97,7 +83,6 @@ class EmployerJobViewSet(EmployerAccessMixin, viewsets.ModelViewSet):
         job = services.publish_job(self.get_object(), by=request.user)
         return Response(self._detail_data(job))
 
-    # POST /api/v1/employer/jobs/{id}/pause/
     @extend_schema(tags=EMPLOYER_TAG, summary='Tạm dừng nhận hồ sơ', request=None,
                    responses=EmployerJobDetailSerializer)
     @action(detail=True, methods=['post'])
@@ -105,7 +90,6 @@ class EmployerJobViewSet(EmployerAccessMixin, viewsets.ModelViewSet):
         job = services.pause_job(self.get_object(), by=request.user)
         return Response(self._detail_data(job))
 
-    # POST /api/v1/employer/jobs/{id}/close/
     @extend_schema(tags=EMPLOYER_TAG, summary='Đóng tin', request=None, responses=EmployerJobDetailSerializer)
     @action(detail=True, methods=['post'])
     def close(self, request, pk=None):
@@ -113,14 +97,11 @@ class EmployerJobViewSet(EmployerAccessMixin, viewsets.ModelViewSet):
         return Response(self._detail_data(job))
 
     def _detail_data(self, job) -> dict:
-        """Đọc lại tin (để có số hồ sơ & kỹ năng mới nhất), trả dữ liệu dạng EmployerJobDetailSerializer."""
         fresh = self.get_queryset().get(pk=job.pk)
         return EmployerJobDetailSerializer(fresh, context=self.get_serializer_context()).data
 
 
 class PublicJobViewSet(viewsets.ReadOnlyModelViewSet):
-    """Chỉ đọc. Phục vụ trang việc làm của frontend và để nhà tuyển dụng xem trước tin đã đăng."""
-
     permission_classes = [AllowAny]
     authentication_classes = []
     filterset_class = PublicJobFilter
@@ -132,15 +113,13 @@ class PublicJobViewSet(viewsets.ReadOnlyModelViewSet):
             return selectors.public_jobs()
         return selectors.public_job_detail_queryset()
 
-    def get_serializer_class(self):  # serializer DRF dùng cho list / retrieve
+    def get_serializer_class(self):
         return PublicJobListSerializer if self.action == 'list' else PublicJobDetailSerializer
 
-    # GET /api/v1/jobs/?q=&company=&job_type=&level=&work_mode=&location=&industry=&posted_within=&ordering=&page=
     @extend_schema(tags=JOB_TAG, summary='Tin đang tuyển', responses=PublicJobListSerializer(many=True))
     def list(self, request, *args, **kwargs):
         return super().list(request, *args, **kwargs)
 
-    # GET /api/v1/jobs/{id}/
     @extend_schema(tags=JOB_TAG, summary='Chi tiết tin (không gồm bản nháp)', responses=PublicJobDetailSerializer)
     def retrieve(self, request, *args, **kwargs):
         job = self.get_object()
@@ -149,8 +128,6 @@ class PublicJobViewSet(viewsets.ReadOnlyModelViewSet):
 
 
 class PublicCompanyViewSet(viewsets.ReadOnlyModelViewSet):
-    """Danh bạ công ty cho ứng viên. Tin đang tuyển của một công ty lấy qua GET /api/v1/jobs/?company=<id>."""
-
     permission_classes = [AllowAny]
     authentication_classes = []
     filterset_class = PublicCompanyFilter
@@ -160,16 +137,14 @@ class PublicCompanyViewSet(viewsets.ReadOnlyModelViewSet):
     def get_queryset(self):
         return selectors.public_companies()
 
-    def get_serializer_class(self):  # serializer DRF dùng cho list / retrieve
+    def get_serializer_class(self):
         return PublicCompanyListSerializer if self.action == 'list' else PublicCompanyDetailSerializer
 
-    # GET /api/v1/companies/?q=&industry=&location=&ordering=&page=
     @extend_schema(tags=COMPANY_TAG, summary='Danh bạ công ty: tìm theo tên, lọc ngành nghề / tỉnh',
                    responses=PublicCompanyListSerializer(many=True))
     def list(self, request, *args, **kwargs):
         return super().list(request, *args, **kwargs)
 
-    # GET /api/v1/companies/{id}/
     @extend_schema(tags=COMPANY_TAG, summary='Hồ sơ công ty', responses=PublicCompanyDetailSerializer)
     def retrieve(self, request, *args, **kwargs):
         return super().retrieve(request, *args, **kwargs)

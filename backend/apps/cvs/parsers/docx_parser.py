@@ -1,8 +1,3 @@
-"""DOCX -> văn bản bằng thư viện chuẩn (zipfile + ElementTree), không cần python-docx.
-
-Đọc header, nội dung chính (gồm cả bảng, text box) rồi footer theo đúng thứ tự xuất hiện; mỗi đoạn
-văn một dòng. Nhiều CV đặt họ tên / liên hệ trong header nên không bỏ qua phần này.
-"""
 import re
 import zipfile
 from xml.etree import ElementTree
@@ -14,7 +9,6 @@ MC_FALLBACK = '{http://schemas.openxmlformats.org/markup-compatibility/2006}Fall
 MAIN_PART = 'word/document.xml'
 HEADER_PART = re.compile(r'^word/header\d*\.xml$')
 FOOTER_PART = re.compile(r'^word/footer\d*\.xml$')
-# Chống zip bomb: tổng dung lượng XML giải nén được đọc
 MAX_XML_SIZE = 30 * 1024 * 1024
 
 BROKEN_MESSAGE = 'Không đọc được file DOCX (file hỏng hoặc không đúng định dạng).'
@@ -35,7 +29,7 @@ def extract_text(file) -> ExtractedText:
             texts = [_part_text(ElementTree.fromstring(archive.read(info))) for info in infos]
     except CVParseError:
         raise
-    except Exception as exc:  # BadZipFile, KeyError, ParseError, RecursionError...
+    except Exception as exc:
         raise CVParseError(BROKEN_MESSAGE) from exc
     return ExtractedText(text='\n'.join(t for t in texts if t))
 
@@ -50,7 +44,7 @@ def _render(node, out: list[str]) -> None:
     for child in node:
         tag = child.tag
         if tag == MC_FALLBACK:
-            continue  # bản dự phòng của mc:AlternateContent, trùng nội dung mc:Choice
+            continue
         if tag == f'{W}t':
             out.append(child.text or '')
         elif tag == f'{W}tab':

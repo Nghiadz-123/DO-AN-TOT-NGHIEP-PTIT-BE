@@ -2,7 +2,6 @@ from .models import Recruiter, RecruiterStatus
 
 
 def get_active_recruiter(user) -> Recruiter | None:
-    """Recruiter đang hoạt động của user, kèm công ty chưa bị xóa."""
     if not user or not user.is_authenticated:
         return None
     return (

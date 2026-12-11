@@ -13,6 +13,6 @@ class AiConfig(AppConfig):
         from .receivers import on_cv_deleted, on_job_changed
 
         cv_deleted.connect(on_cv_deleted, dispatch_uid='ai.on_cv_deleted')
-        cv_replaced.connect(on_cv_deleted, dispatch_uid='ai.on_cv_replaced')  # kết quả AI của file cũ không còn đúng
+        cv_replaced.connect(on_cv_deleted, dispatch_uid='ai.on_cv_replaced')
         job_published.connect(on_job_changed, dispatch_uid='ai.on_job_published')
         job_updated.connect(on_job_changed, dispatch_uid='ai.on_job_updated')

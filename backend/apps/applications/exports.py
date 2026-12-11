@@ -1,12 +1,3 @@
-"""Xuất danh sách hồ sơ ứng tuyển ra file Excel (.xlsx) cho nhà tuyển dụng.
-
-`build_applications_xlsx` nhận queryset đã lọc / sắp xếp ở view (cùng bộ lọc với API danh sách) và chỉ đọc các quan hệ
-đã select_related trong `selectors.employer_applications` (job, cv, candidate__user, candidate__location): cả file chỉ
-tốn một truy vấn, không phân trang.
-
-Dữ liệu do ứng viên tự nhập được ghi an toàn khi mở bằng Excel: chuỗi luôn ở dạng văn bản (tên kiểu "=HYPERLINK(...)"
-không thành công thức) và bỏ các ký tự điều khiển mà file .xlsx không chấp nhận.
-"""
 import re
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
@@ -23,18 +14,16 @@ from .models import Application, ApplicationStatus
 
 XLSX_CONTENT_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
 
-# Bố cục sheet: dòng 1 tiêu đề, dòng 2 bộ lọc, dòng 3 tổng số + thời điểm xuất, dòng 4 tên cột, từ dòng 5 là dữ liệu
 HEADER_ROW = 4
 DATETIME_FORMAT = 'dd/mm/yyyy hh:mm'
 
-_BRAND = '0369A1'  # màu chủ đạo của frontend (--color-primary)
+_BRAND = '0369A1'
 _SIDE = Side(style='thin', color='CBD5E1')
 _BORDER = Border(left=_SIDE, right=_SIDE, top=_SIDE, bottom=_SIDE)
 _FILENAME_UNSAFE = re.compile(r'[\\/:*?"<>|\x00-\x1f]+')
 
 
 def _local(value):
-    """Excel không lưu múi giờ: đổi sang giờ Việt Nam (settings.TIME_ZONE) rồi bỏ tzinfo."""
     return timezone.localtime(value).replace(tzinfo=None) if value else None
 
 
@@ -49,7 +38,7 @@ class Column:
 COLUMNS = (
     Column('Họ và tên', 26, lambda a: a.candidate.user.full_name),
     Column('Email', 30, lambda a: a.candidate.user.email),
-    Column('Số điện thoại', 15, lambda a: a.candidate.user.phone, '@'),  # dạng văn bản: giữ số 0 ở đầu
+    Column('Số điện thoại', 15, lambda a: a.candidate.user.phone, '@'),
     Column('Vị trí ứng tuyển', 32, lambda a: a.job.title),
     Column('Ngày nộp', 17, lambda a: _local(a.created_at), DATETIME_FORMAT),
     Column('Trạng thái', 19, lambda a: a.get_status_display()),
@@ -70,11 +59,6 @@ def build_applications_xlsx(
     applications: QuerySet, *, company_name: str, job_title: str = '', statuses: Iterable[str] = (),
     keyword: str = '',
 ) -> tuple[bytes, str]:
-    """File Excel danh sách hồ sơ, trả về (nội dung file, tên file gợi ý).
-
-    `job_title`, `statuses`, `keyword`: bộ lọc đang áp dụng, ghi ở đầu sheet để người nhận file biết file gồm những
-    hồ sơ nào. Thứ tự dòng giữ nguyên thứ tự của `applications`.
-    """
     exported_at = timezone.localtime()
     workbook = Workbook()
     workbook.properties.title = 'Danh sách ứng viên'
@@ -105,8 +89,7 @@ def build_applications_xlsx(
 
     last_column = get_column_letter(len(HEADERS))
     sheet.auto_filter.ref = f'A{HEADER_ROW}:{last_column}{HEADER_ROW + count}'
-    sheet.freeze_panes = f'C{HEADER_ROW + 1}'  # cuộn vẫn thấy tên cột, STT và họ tên
-    # In: khổ ngang, vừa một trang theo chiều rộng, lặp lại dòng tên cột ở mỗi trang
+    sheet.freeze_panes = f'C{HEADER_ROW + 1}'
     sheet.page_setup.orientation = sheet.ORIENTATION_LANDSCAPE
     sheet.page_setup.fitToWidth = 1
     sheet.page_setup.fitToHeight = 0
@@ -119,8 +102,6 @@ def build_applications_xlsx(
 
 
 def _write(sheet, row, column, value, *, number_format=None):
-    """Ghi một ô. Chuỗi luôn là văn bản: openpyxl coi chuỗi bắt đầu bằng "=" là công thức, mà dữ liệu này do ứng
-    viên nhập (tên, tiêu đề hồ sơ...) nên không được để Excel thực thi khi nhà tuyển dụng mở file."""
     if isinstance(value, str):
         value = ILLEGAL_CHARACTERS_RE.sub('', value)
     cell = sheet.cell(row=row, column=column, value=value)
@@ -144,7 +125,5 @@ def _filter_summary(company_name, job_title, statuses, keyword) -> str:
 
 
 def _filename(subject: str, exported_at) -> str:
-    """'Danh sách ứng viên - <tin hoặc công ty> - 04-12-2026.xlsx'. Bỏ ký tự không dùng được trong tên file
-    Windows / macOS (vd. tin "Backend (Python/Django)")."""
     subject = ' '.join(_FILENAME_UNSAFE.sub(' ', subject).split())[:80].strip()
     return ' - '.join(part for part in ('Danh sách ứng viên', subject, f'{exported_at:%d-%m-%Y}') if part) + '.xlsx'

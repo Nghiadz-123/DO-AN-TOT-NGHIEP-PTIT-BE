@@ -1,4 +1,3 @@
-"""Abstract model dùng chung: khóa UUID, mốc thời gian, xóa mềm."""
 import uuid
 
 from django.db import models
@@ -7,8 +6,6 @@ from django.utils import timezone
 
 
 class UUIDModel(models.Model):
-    """Bảng nghiệp vụ dùng UUID: không đoán được id qua URL, dễ đồng bộ với vector store."""
-
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
 
     class Meta:
@@ -16,7 +13,6 @@ class UUIDModel(models.Model):
 
 
 class TimeStampedModel(models.Model):
-    # default thay cho auto_now_add để seed/test có thể đặt mốc thời gian trong quá khứ
     created_at = models.DateTimeField('ngày tạo', default=timezone.now, editable=False)
     updated_at = models.DateTimeField('ngày cập nhật', auto_now=True)
 
@@ -33,8 +29,6 @@ class SoftDeleteQuerySet(models.QuerySet):
 
 
 class AliveManager(models.Manager.from_queryset(SoftDeleteQuerySet)):
-    """Manager mặc định: ẩn bản ghi đã xóa mềm. Dùng `all_objects` khi cần cả bản ghi đã xóa."""
-
     def get_queryset(self):
         return super().get_queryset().filter(deleted_at__isnull=True)
 
@@ -61,5 +55,4 @@ class SoftDeleteModel(models.Model):
 
 
 def choices_constraint(field, choices, name):
-    """CHECK constraint cho cột enum (VARCHAR + CHECK như database/schema.sql)."""
     return CheckConstraint(condition=Q(**{f'{field}__in': choices.values}), name=name)

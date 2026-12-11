@@ -10,7 +10,6 @@ from apps.employers.models import Company
 from . import workflow
 from .models import Job, JobStatus
 
-# Lọc theo thời gian đăng tin: giá trị là số ngày tính tới hiện tại
 POSTED_WITHIN_CHOICES = [
     ('1', '24 giờ qua'),
     ('3', '3 ngày qua'),

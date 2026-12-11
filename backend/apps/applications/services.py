@@ -1,4 +1,3 @@
-"""Nghiệp vụ hồ sơ ứng tuyển."""
 from django.db import IntegrityError, transaction
 from django.db.models import F
 from django.utils import timezone
@@ -14,12 +13,6 @@ from .models import Application, ApplicationStatus, ApplicationStatusHistory
 
 @transaction.atomic
 def submit_application(*, candidate, job: Job, cv, cover_letter: str = '') -> Application:
-    """Ứng viên nộp hồ sơ vào một tin.
-
-    Được gọi từ API ứng viên (POST /candidate/applications/) và lệnh `seed_demo`; mọi quy tắc
-    (tin còn nhận hồ sơ, CV hợp lệ, chống nộp trùng, đếm hồ sơ, lịch sử) nằm ở đây.
-    CV chưa bóc tách xong vẫn được nộp (UC-08): việc chấm điểm chạy nền khi CV sẵn sàng.
-    """
     if not job_workflow.is_accepting_applications(job):
         raise BusinessError('Tin tuyển dụng không còn nhận hồ sơ.', code='job_not_accepting')
     if cv.candidate_id != candidate.id or cv.is_deleted:
@@ -44,7 +37,6 @@ def submit_application(*, candidate, job: Job, cv, cover_letter: str = '') -> Ap
 def change_status(
     application: Application, *, to_status: str, by, note: str = '', rejection_reason: str = ''
 ) -> Application:
-    """Chuyển hồ sơ sang bước tiếp theo của pipeline (kiểm tra state machine) và ghi lịch sử."""
     application = Application.objects.select_for_update().get(pk=application.pk)
     from_status = application.status
     if not workflow.can_transition(from_status, to_status):
@@ -60,7 +52,7 @@ def change_status(
     if to_status == ApplicationStatus.REJECTED:
         application.rejection_reason = rejection_reason.strip()
     elif from_status == ApplicationStatus.REJECTED:
-        application.rejection_reason = ''  # mở lại hồ sơ: bỏ lý do từ chối cũ
+        application.rejection_reason = ''
     application.save(update_fields=['status', 'status_changed_at', 'rejection_reason', 'updated_at'])
 
     ApplicationStatusHistory.objects.create(
@@ -79,8 +71,6 @@ def change_status(
 
 @transaction.atomic
 def withdraw_application(application: Application, *, by, reason: str = '') -> Application:
-    """Ứng viên tự rút hồ sơ khi chưa có kết quả. Ghi lịch sử (lý do để NTD xem) và phát cùng event
-    application_status_changed như khi NTD đổi trạng thái."""
     application = Application.objects.select_for_update().get(pk=application.pk)
     from_status = application.status
     if not workflow.can_withdraw(from_status):

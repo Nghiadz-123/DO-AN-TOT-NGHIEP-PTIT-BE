@@ -1,10 +1,3 @@
-"""Prompt gợi ý sửa CV dựa trên tin tuyển dụng thật (lấy từ prototype TestAI/prompts.py).
-
-Khác TestAI: tin tham chiếu là các việc làm hệ thống gợi ý cho CV (kèm match_score, kỹ năng CV đã có /
-còn thiếu và bảng tổng hợp kỹ năng còn thiếu), được đánh số 1..n trong prompt (id thật là UUID) nên `jd_refs` là số
-thứ tự JD; nội dung gợi ý phải cụ thể, gọi tin bằng chức danh; trả lời tiếng Việt, CV thuộc mọi ngành nghề.
-"""
-
 SUGGEST_CV_SYSTEM = """Bạn là chuyên gia viết CV. Đưa ra gợi ý sửa CV cụ thể, có thể áp dụng ngay.
 CV có thể thuộc bất kỳ ngành nghề nào: gợi ý theo đúng chuẩn của ngành nghề trong CV. Viết bằng tiếng Việt.
 Bạn có thể được cung cấp các JD tham chiếu thật: những việc làm hệ thống đánh giá là phù hợp nhất với CV, xếp theo

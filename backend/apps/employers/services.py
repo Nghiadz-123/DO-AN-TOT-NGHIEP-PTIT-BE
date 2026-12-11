@@ -1,4 +1,3 @@
-"""Nghiệp vụ nhà tuyển dụng: đăng ký, hồ sơ công ty, hồ sơ recruiter, xác minh công ty."""
 from django.db import transaction
 from django.utils import timezone
 
@@ -9,7 +8,6 @@ from common.utils import unique_slug
 
 from .models import Company, CompanyRole, Recruiter, RecruiterStatus, VerificationStatus
 
-# Đổi các trường này sau khi đã xác minh thì công ty phải được xác minh lại
 VERIFICATION_SENSITIVE_FIELDS = ('name', 'tax_code')
 
 
@@ -17,7 +15,6 @@ VERIFICATION_SENSITIVE_FIELDS = ('name', 'tax_code')
 def register_employer(
     *, email: str, password: str, full_name: str, company_name: str, phone: str = '', position: str = ''
 ) -> Recruiter:
-    """Tạo đồng thời User (role=employer) + Company + Recruiter (owner, active)."""
     user = account_services.create_user(
         email=email, password=password, role=UserRole.EMPLOYER, full_name=full_name, phone=phone
     )
@@ -76,7 +73,6 @@ def remove_company_logo(company: Company) -> Company:
 
 
 def set_verification(company: Company, *, status: str, by) -> Company:
-    """Admin xác minh / từ chối công ty (gọi từ Django Admin)."""
     company.verification_status = status
     company.verified_at = timezone.now() if status == VerificationStatus.VERIFIED else None
     company.verified_by = by

@@ -21,7 +21,7 @@ class CompanyAdmin(admin.ModelAdmin):
     actions = ['verify', 'reject']
 
     def get_queryset(self, request):
-        return Company.all_objects.all()  # admin thấy cả công ty đã xóa mềm
+        return Company.all_objects.all()
 
     @admin.action(description='Xác minh các công ty đã chọn')
     def verify(self, request, queryset):

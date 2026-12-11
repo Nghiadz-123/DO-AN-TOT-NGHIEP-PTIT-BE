@@ -1,8 +1,3 @@
-"""Bóc tách (lại) văn bản CV, vd. CV có từ trước khi có chức năng bóc tách hoặc CV bị lỗi.
-
-    python manage.py parse_cvs          # CV đang pending / failed
-    python manage.py parse_cvs --all    # mọi CV chưa xóa
-"""
 from django.core.management.base import BaseCommand
 
 from apps.cvs import services

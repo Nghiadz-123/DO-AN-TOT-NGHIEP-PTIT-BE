@@ -1,10 +1,3 @@
-"""Gợi ý sửa CV dựa trên tin tuyển dụng thật trong hệ thống (suggest_cv của prototype TestAI/pipeline.py).
-
-Tin tham chiếu gửi kèm prompt: REFERENCE_JOBS việc làm được gợi ý cho CV — đúng danh sách và thứ tự trang "Việc làm
-phù hợp" (so sánh embedding + kỹ năng bắt buộc, services.job_recommendation), thay vì 3 tin gần nhất như TestAI.
-Mỗi tin kèm điểm phù hợp, kỹ năng CV đã có / còn thiếu; thêm bảng tổng hợp kỹ năng còn thiếu lặp lại ở nhiều tin phù
-hợp, để AI gợi ý bám vào yêu cầu thật của thị trường thay vì gợi ý chung chung.
-"""
 import json
 import logging
 from collections import Counter
@@ -20,8 +13,8 @@ from . import cv_analysis, job_recommendation
 logger = logging.getLogger(__name__)
 
 REFERENCE_JOBS = job_recommendation.DEFAULT_LIMIT
-REFERENCE_JOB_LINES = 8  # rút gọn mô tả / yêu cầu của tin tham chiếu cho prompt gọn
-SUMMARY_MIN_SCORE = 50  # chỉ tổng hợp kỹ năng còn thiếu từ các tin đủ phù hợp (tránh kỹ năng của ngành khác)
+REFERENCE_JOB_LINES = 8
+SUMMARY_MIN_SCORE = 50
 SUMMARY_SKILLS = 10
 
 
@@ -42,7 +35,6 @@ def suggest_cv(cv) -> CVAnalysis:
     logger.info('[AI] Gợi ý sửa CV %s bằng %s (%s tin tham chiếu)', cv.pk, result.model, len(references))
     data = schemas.normalize_suggestions(result.data, valid_refs=set(range(1, len(references) + 1)))
     for item in data['suggestions']:
-        # Số thứ tự JD trong prompt -> id tin để frontend dẫn link
         item['job_ids'] = [str(references[number - 1].job.pk) for number in item.pop('jd_refs')]
     analysis.suggestions = data['suggestions']
     analysis.missing_keywords = data['missing_keywords']

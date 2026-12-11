@@ -1,11 +1,3 @@
-"""Nhà tuyển dụng chủ động tìm ứng viên.
-
-- Tìm ứng viên (talent_pool): mọi ứng viên công khai CV, không cần tin tuyển dụng.
-- Ứng viên phù hợp với một tin (suggested_candidates): nguồn là candidates.selectors.discoverable_candidates
-  (công khai CV hoặc đã ứng tuyển vào công ty), so khớp bằng CV mặc định của ứng viên. Điểm tính khi gọi API
-  (matching.py, không lưu DB): số ứng viên ở quy mô đồ án nhỏ; khi có module AI có thể lưu kết quả vào bảng
-  match_results và đọc từ đó.
-"""
 from dataclasses import dataclass
 
 from django.db.models import Exists, OuterRef, Prefetch, Q, Subquery
@@ -21,26 +13,21 @@ from . import matching
 
 @dataclass
 class TalentProfile:
-    candidate: object  # CandidateProfile
-    cv: CV  # CV chính ứng viên công khai
-    invitation: object = None  # thư mời gần nhất của công ty đang xem (gắn ở view)
+    candidate: object
+    cv: CV
+    invitation: object = None
 
 
 @dataclass
 class TalentMatch:
-    candidate: object  # CandidateProfile
+    candidate: object
     cv: CV
     match: matching.MatchResult
-    application_id: object = None  # hồ sơ ứng viên đã nộp vào chính tin này (nếu có)
-    invitation: object = None  # thư mời của công ty cho chính tin này (gắn ở view)
+    application_id: object = None
+    invitation: object = None
 
 
 def talent_pool(*, search: str = '', location_id=None, level: str = ''):
-    """Ứng viên công khai CV, kèm CV chính (`default_cvs`), CV cập nhật gần nhất trước.
-
-    `search` tìm trong tên, tiêu đề hồ sơ, vị trí mong muốn, giới thiệu và nội dung CV. CV PDF font chuẩn mất dấu
-    tiếng Việt nên nội dung CV được so thêm với từ khóa đã bỏ dấu ("kế toán" vẫn tìm thấy "Ke toan").
-    """
     default_cv = CV.objects.filter(candidate=OuterRef('pk'), is_default=True)
     candidates = (
         candidate_selectors.public_candidates()
@@ -69,7 +56,6 @@ def talent_pool(*, search: str = '', location_id=None, level: str = ''):
 
 
 def get_company_job(company, job_id) -> Job | None:
-    """Tin (chưa xóa) của công ty, kèm kỹ năng yêu cầu để so khớp."""
     return (
         Job.objects.filter(company=company, pk=job_id)
         .select_related('location')
@@ -80,7 +66,6 @@ def get_company_job(company, job_id) -> Job | None:
 
 def suggested_candidates(job, company, *, search: str = '', min_score: int = 0,
                          hide_applied: bool = False) -> list[TalentMatch]:
-    """Ứng viên khớp ít nhất một kỹ năng của tin, điểm cao trước."""
     requirements = matching.job_requirements(job)
     if not requirements:
         return []
@@ -115,7 +100,6 @@ def suggested_candidates(job, company, *, search: str = '', min_score: int = 0,
 
 
 def get_discoverable_candidate(company, candidate_id):
-    """Hồ sơ ứng viên công ty được xem, kèm CV mặc định (None nếu không được xem / không tồn tại)."""
     return (
         candidate_selectors.discoverable_candidates(company)
         .filter(pk=candidate_id)

@@ -1,4 +1,3 @@
-"""Nghiệp vụ CV của ứng viên (các thao tác ghi). View chỉ validate input rồi gọi vào đây."""
 import logging
 import re
 from pathlib import Path
@@ -31,11 +30,6 @@ _WHITESPACE = re.compile(r'\s+')
 def upload_cv(
     *, candidate, file, mime_type: str, title: str = '', is_default: bool = False, language: str = ''
 ) -> CV:
-    """Lưu CV mới (file đã qua validators.validate_cv_file) rồi xếp lịch bóc tách văn bản.
-
-    CV đầu tiên của ứng viên tự động là CV mặc định. File trùng nội dung (SHA-256) với một CV
-    đang có bị từ chối để danh sách không lặp và kết quả AI dùng lại được theo file_hash.
-    """
     _lock_candidate(candidate.pk)
     if CV.objects.filter(candidate=candidate).count() >= settings.CANDIDATE_MAX_CVS:
         raise BusinessError(
@@ -69,7 +63,7 @@ def upload_cv(
     try:
         cv.save()
     except Exception:
-        cv.file.delete(save=False)  # không để lại file mồ côi khi ghi DB lỗi
+        cv.file.delete(save=False)
         raise
     enqueue_parse(cv)
     send_on_commit(signals.cv_uploaded, sender=CV, cv=cv)
@@ -78,14 +72,6 @@ def upload_cv(
 
 @transaction.atomic
 def save_builder_cv(*, candidate, content: dict) -> CVBuilderDocument:
-    """Lưu nội dung CV tạo trên web và dựng thành CV thật (file DOCX) trong danh sách "CV của tôi".
-
-    Nhờ đó CV tự tạo dùng được như CV tải lên: ứng tuyển, AI chấm điểm / gợi ý sửa / gợi ý việc làm.
-    - Chưa có CV liên kết (hoặc đã bị xóa): tạo CV mới.
-    - CV liên kết chưa dùng ứng tuyển: thay file tại chỗ rồi bóc tách lại.
-    - CV liên kết đã dùng ứng tuyển: giữ nguyên bản đã nộp, tạo CV mới cho bản chỉnh sửa.
-    - Nội dung không đổi (cùng mã băm file): không dựng lại, không tốn lượt bóc tách / AI.
-    """
     if not builder_docx.has_content(content):
         raise BusinessError(
             'Hãy điền họ tên và ít nhất một mục (giới thiệu, kinh nghiệm, học vấn, kỹ năng hoặc dự án) trước khi lưu.',
@@ -101,7 +87,7 @@ def save_builder_cv(*, candidate, content: dict) -> CVBuilderDocument:
     cv = CV.objects.filter(pk=document.cv_id).first() if document.cv_id else None
 
     if cv is not None and cv.file_hash == file_sha256(docx_file):
-        pass  # nội dung CV không đổi
+        pass
     elif cv is not None and not cv.applications.exists():
         _replace_cv_file(cv, docx_file, title)
     else:
@@ -112,7 +98,6 @@ def save_builder_cv(*, candidate, content: dict) -> CVBuilderDocument:
 
 
 def _replace_cv_file(cv: CV, file, title: str) -> None:
-    """Thay file của CV chưa dùng ứng tuyển: bản ghi giữ nguyên (id, CV mặc định), kết quả bóc tách / AI cũ bị bỏ."""
     file_hash = file_sha256(file)
     duplicate = CV.objects.filter(candidate_id=cv.candidate_id, file_hash=file_hash).exclude(pk=cv.pk).first()
     if duplicate is not None:
@@ -150,7 +135,6 @@ def set_default_cv(cv: CV) -> CV:
     _lock_candidate(cv.candidate_id)
     cv.refresh_from_db(fields=['is_default'])
     if not cv.is_default:
-        # Bỏ CV mặc định cũ trước để không vi phạm uq_cvs_default
         CV.objects.filter(candidate_id=cv.candidate_id, is_default=True).update(
             is_default=False, updated_at=timezone.now()
         )
@@ -161,12 +145,6 @@ def set_default_cv(cv: CV) -> CV:
 
 @transaction.atomic
 def delete_cv(cv: CV) -> None:
-    """Xóa mềm CV.
-
-    - CV đã dùng để ứng tuyển: giữ file vì nhà tuyển dụng vẫn cần xem hồ sơ đã nhận.
-    - CV chưa dùng: xóa luôn file (dữ liệu cá nhân, không giữ khi không còn cần).
-    Xóa CV mặc định thì CV mới nhất còn lại trở thành mặc định.
-    """
     _lock_candidate(cv.candidate_id)
     was_default = cv.is_default
     cv.is_default = False
@@ -174,7 +152,7 @@ def delete_cv(cv: CV) -> None:
     fields = ['is_default', 'deleted_at', 'updated_at']
     if cv.file and not cv.applications.exists():
         storage, name = cv.file.storage, cv.file.name
-        transaction.on_commit(lambda: storage.delete(name))  # chỉ xóa file khi DB đã commit
+        transaction.on_commit(lambda: storage.delete(name))
         cv.file = ''
         fields.append('file')
     cv.save(update_fields=fields)
@@ -189,7 +167,6 @@ def delete_cv(cv: CV) -> None:
 
 @transaction.atomic
 def reparse_cv(cv: CV) -> CV:
-    """Bóc tách lại CV bị lỗi (hoặc kẹt ở hàng đợi)."""
     if cv.parse_status not in REPARSABLE_STATUSES:
         current = CVParseStatus(cv.parse_status).label
         raise BusinessError(
@@ -205,11 +182,6 @@ def reparse_cv(cv: CV) -> CV:
 
 
 def parse_cv(cv: CV) -> CV:
-    """Bóc tách văn bản + thông tin cơ bản của CV (không dùng AI), gọi từ tasks.parse_cv_task.
-
-    Không ném lỗi ra ngoài: thất bại thì parse_status=failed kèm thông điệp cho ứng viên.
-    Thành công thì phát cv_parsed để module AI phân tích tiếp.
-    """
     cv.parse_status = CVParseStatus.PROCESSING
     cv.parse_error = ''
     cv.save(update_fields=['parse_status', 'parse_error', 'updated_at'])
@@ -247,8 +219,6 @@ def _mark_parse_failed(cv: CV, message: str) -> CV:
 
 
 def _lock_candidate(candidate_id) -> None:
-    """Khóa hồ sơ ứng viên trong transaction để các thao tác CV đồng thời của cùng một ứng viên chạy
-    tuần tự (giới hạn số CV, ràng buộc tối đa 1 CV mặc định). Khóa bằng select_for_update."""
     list(CandidateProfile.objects.select_for_update().filter(pk=candidate_id).values_list('pk', flat=True))
 
 

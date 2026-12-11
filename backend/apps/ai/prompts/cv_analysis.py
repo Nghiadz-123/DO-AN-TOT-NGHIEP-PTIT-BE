@@ -1,9 +1,3 @@
-"""Prompt bóc tách cấu trúc CV và chấm điểm CV (lấy từ prototype TestAI/prompts.py).
-
-So với TestAI chỉ đổi phần ví dụ / mô tả tiêu chí cho mọi ngành nghề (hệ thống là web tìm việc đa ngành) và
-yêu cầu trả lời tiếng Việt; schema, thang điểm và trọng số giữ nguyên. Sửa ở đây để tinh chỉnh chất lượng.
-"""
-
 CV_SCHEMA = """{
   "full_name": str, "email": str|null, "phone": str|null, "location": str|null,
   "title": str,                      // vị trí/chức danh mong muốn hoặc hiện tại
@@ -22,7 +16,6 @@ PARSE_CV_SYSTEM = (
     'không bịa thông tin; trường nào không có thì để null hoặc mảng rỗng. Chỉ trả JSON.\n' + CV_SCHEMA
 )
 
-# khóa -> (tên tiêu chí hiển thị, điểm tối đa, mô tả cho model). Tổng điểm tối đa = 100.
 SCORE_CRITERIA = {
     'completeness': ('Đầy đủ thông tin', 20, 'đủ thông tin liên hệ, học vấn, kinh nghiệm, kỹ năng'),
     'experience': ('Kinh nghiệm', 25, 'độ liên quan, mô tả có kết quả đo lường được'),

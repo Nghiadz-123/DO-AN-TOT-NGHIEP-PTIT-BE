@@ -1,4 +1,3 @@
-"""API tài khoản ứng viên: đăng ký và hồ sơ (thông tin cá nhân, mong muốn công việc)."""
 from drf_spectacular.utils import extend_schema
 from rest_framework import status
 from rest_framework.permissions import AllowAny
@@ -18,14 +17,11 @@ TAG = ['Candidate - Tài khoản']
 
 
 class CandidateRegisterView(APIView):
-    """Đăng ký tài khoản ứng viên: tạo user, hồ sơ rỗng và đăng nhập luôn."""
-
     permission_classes = [AllowAny]
-    authentication_classes = []  # bỏ qua token cũ (hết hạn) frontend còn giữ, như API công khai
+    authentication_classes = []
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = 'auth'
 
-    # POST /api/v1/candidate/register/
     @extend_schema(tags=TAG, request=CandidateRegisterSerializer, responses={201: SessionSerializer})
     def post(self, request):
         body = validated_body(request, CandidateRegisterSerializer)
@@ -37,14 +33,10 @@ class CandidateRegisterView(APIView):
 
 
 class CandidateProfileView(CandidateAccessMixin, APIView):
-    """Hồ sơ của ứng viên đang đăng nhập: thông tin cá nhân và mong muốn công việc."""
-
-    # GET /api/v1/candidate/profile/
     @extend_schema(tags=TAG, responses=CandidateProfileSerializer)
     def get(self, request):
         return Response(CandidateProfileSerializer(self.candidate, context={'request': request}).data)
 
-    # PATCH /api/v1/candidate/profile/
     @extend_schema(tags=TAG, request=CandidateProfileSerializer, responses=CandidateProfileSerializer)
     def patch(self, request):
         body = validated_body(request, CandidateProfileSerializer, instance=self.candidate, partial=True)

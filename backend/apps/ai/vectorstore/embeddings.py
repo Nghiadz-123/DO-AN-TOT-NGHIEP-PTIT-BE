@@ -1,18 +1,11 @@
-"""Sinh embedding cho CV và tin tuyển dụng.
-
-CV và tin được đưa về cùng một khuôn văn bản (vị trí, kinh nghiệm, kỹ năng...) trước khi embedding để cosine
-similarity so sánh được — giống cv_to_embed_text / jd_to_embed_text của prototype TestAI. CV dùng hồ sơ cấu trúc
-do LLM bóc tách; tin tuyển dụng đã có cấu trúc trong DB nên không cần LLM chuẩn hóa như TestAI.
-"""
 import hashlib
 import math
 
 from ..llm import factory
 from ..nlp.preprocessing import clip, level_label, lines, years
 
-# gemini-embedding-001 nhận tối đa 2048 token mỗi đoạn văn bản
 MAX_EMBED_CHARS = 4000
-VECTOR_DECIMALS = 6  # đủ chính xác cho cosine, JSON lưu DB gọn hơn một nửa
+VECTOR_DECIMALS = 6
 
 
 def cv_text(profile: dict) -> str:
@@ -33,7 +26,6 @@ def cv_text(profile: dict) -> str:
 
 
 def job_text(job) -> str:
-    """`job` nên được prefetch job_skills__skill (jobs.selectors.public_jobs đã làm)."""
     skills = [job_skill.skill.name for job_skill in job.job_skills.all()]
     return clip(
         f'Vị trí: {job.title} ({level_label(job.level)})\n'
@@ -54,7 +46,6 @@ def current_model() -> str:
 
 
 def embed_texts(texts: list[str]) -> tuple[list[list[float]], str]:
-    """Trả về (vector đã chuẩn hóa độ dài 1, tên model embedding)."""
     llm = factory.get_llm()
     return [_unit(vector) for vector in llm.embed(texts)], llm.embed_model
 

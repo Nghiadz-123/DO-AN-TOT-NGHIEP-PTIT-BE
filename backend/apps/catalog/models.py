@@ -5,8 +5,6 @@ from common.models import choices_constraint
 
 
 class Location(models.Model):
-    """Tỉnh/thành phố (34 đơn vị hành chính cấp tỉnh từ 01/07/2025)."""
-
     name = models.CharField('tên', max_length=150)
     slug = models.SlugField(max_length=170, unique=True)
     country_code = models.CharField('mã quốc gia', max_length=2, default='VN')
@@ -47,12 +45,6 @@ class SkillCategory(models.TextChoices):
 
 
 class Skill(models.Model):
-    """Danh mục kỹ năng chuẩn hóa, điều kiện để so khớp CV - JD chính xác.
-
-    `aliases` gom các cách viết khác nhau ("ReactJS", "React.js") về một kỹ năng.
-    Kỹ năng do nhà tuyển dụng (sau này cả AI/NLP) tự thêm có is_verified=False để admin duyệt.
-    """
-
     name = models.CharField('tên', max_length=100)
     slug = models.SlugField(max_length=120, unique=True)
     category = models.CharField(

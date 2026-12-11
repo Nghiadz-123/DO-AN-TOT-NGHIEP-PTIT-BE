@@ -27,13 +27,12 @@ def register_payload(**overrides):
     return data
 
 
-# ---------------------------------------------------------------- đăng ký
 def test_register_employer_creates_user_company_and_owner(api_client):
     res = api_client.post(REGISTER, register_payload(), format='json')
 
     assert res.status_code == 201
     assert {'access', 'refresh', 'user'} <= res.data.keys()
-    user = User.objects.get(email='binh.tran@example.com')  # email được chuẩn hóa chữ thường
+    user = User.objects.get(email='binh.tran@example.com')
     assert user.role == UserRole.EMPLOYER
     recruiter = user.recruiter
     assert recruiter.company_role == CompanyRole.OWNER
@@ -65,7 +64,6 @@ def test_register_requires_company_name(api_client):
     assert 'company_name' in res.data['errors']
 
 
-# ---------------------------------------------------------------- phân quyền
 def test_candidate_cannot_use_employer_api(make_candidate):
     profile, _ = make_candidate()
 
@@ -85,7 +83,6 @@ def test_employer_without_active_recruiter_is_forbidden(recruiter):
     assert 'chưa được kích hoạt' in res.data['detail']
 
 
-# ---------------------------------------------------------------- hồ sơ công ty
 def test_get_and_update_company(employer_client):
     res = employer_client.patch(
         COMPANY,
@@ -133,7 +130,6 @@ def test_tax_code_must_be_unique_even_against_deleted_company(employer_client, o
 
 def test_blank_tax_code_is_stored_as_null(employer_client, other_recruiter):
     assert employer_client.patch(COMPANY, {'tax_code': ''}, format='json').status_code == 200
-    # 2 công ty cùng để trống MST không bị trùng unique
     assert client_for(other_recruiter.user).patch(COMPANY, {'tax_code': ''}, format='json').status_code == 200
     assert Company.objects.filter(tax_code__isnull=True).count() == 2
 
@@ -159,7 +155,6 @@ def test_verification_status_is_read_only(employer_client, recruiter):
     assert recruiter.company.verification_status == VerificationStatus.PENDING
 
 
-# ---------------------------------------------------------------- logo
 def png_file(name='logo.png', size=(32, 32)):
     buffer = io.BytesIO()
     Image.new('RGB', size, 'blue').save(buffer, format='PNG')
@@ -190,7 +185,6 @@ def test_upload_logo_rejects_non_image(employer_client):
     assert 'logo' in res.data['errors']
 
 
-# ---------------------------------------------------------------- hồ sơ recruiter
 def test_get_and_update_recruiter_profile(employer_client, recruiter):
     res = employer_client.patch(
         '/api/v1/employer/profile/', {'full_name': 'Bình Trần', 'phone': '0911222333', 'position': 'Head of HR'},

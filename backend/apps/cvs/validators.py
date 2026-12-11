@@ -1,8 +1,3 @@
-"""Kiểm tra file CV trước khi lưu.
-
-Định dạng được xác định theo NỘI DUNG file (chữ ký đầu file, cấu trúc DOCX), không tin phần mở rộng
-hay Content-Type do trình duyệt gửi lên; phần mở rộng phải khớp với nội dung.
-"""
 import zipfile
 from pathlib import Path
 
@@ -18,12 +13,10 @@ PDF_SIGNATURE = b'%PDF-'
 ZIP_SIGNATURE = b'PK\x03\x04'
 DOCX_MAIN_PART = 'word/document.xml'
 DOCX_MACRO_PART = 'word/vbaProject.bin'
-# Theo đặc tả, header %PDF- có thể nằm sau vài byte rác nhưng trong 1024 byte đầu
 HEADER_SCAN_BYTES = 1024
 
 
 def validate_cv_file(file) -> str:
-    """Trả về mime type (CVMimeType) của file CV hợp lệ, ngược lại ném ValidationError."""
     expected = EXTENSION_MIME_TYPES.get(Path(file.name or '').suffix.lower())
     if expected is None:
         raise ValidationError('Chỉ hỗ trợ file PDF hoặc DOCX.', code='invalid_extension')
@@ -47,7 +40,7 @@ def _detect_mime_type(file) -> str | None:
         return _detect_docx(file)
     if PDF_SIGNATURE in head:
         return CVMimeType.PDF
-    return None  # .doc (Word 97-2003), ảnh, file khác...
+    return None
 
 
 def _detect_docx(file) -> str | None:
@@ -59,7 +52,7 @@ def _detect_docx(file) -> str | None:
     finally:
         file.seek(0)
     if DOCX_MAIN_PART not in names:
-        return None  # zip khác (xlsx, pptx, ...)
+        return None
     if DOCX_MACRO_PART in names:
         raise ValidationError('File chứa macro (.docm đổi đuôi) không được hỗ trợ.', code='macro_not_allowed')
     return CVMimeType.DOCX

@@ -1,10 +1,9 @@
-"""Cấu hình chung cho mọi môi trường. Biến môi trường đọc từ backend/.env (xem .env.example)."""
 from datetime import timedelta
 from pathlib import Path
 
 import environ
 
-BASE_DIR = Path(__file__).resolve().parent.parent.parent  # thư mục backend/
+BASE_DIR = Path(__file__).resolve().parent.parent.parent
 
 env = environ.Env()
 if (BASE_DIR / '.env').exists():
@@ -21,13 +20,11 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
-    # Third-party
     'rest_framework',
     'rest_framework_simplejwt.token_blacklist',
     'django_filters',
     'corsheaders',
     'drf_spectacular',
-    # Module nghiệp vụ (theo thứ tự phụ thuộc)
     'apps.accounts',
     'apps.catalog',
     'apps.employers',
@@ -73,7 +70,6 @@ TEMPLATES = [
 WSGI_APPLICATION = 'config.wsgi.application'
 ASGI_APPLICATION = 'config.asgi.application'
 
-# --- Database: PostgreSQL (thông tin kết nối khai báo trong .env, xem .env.example) ---
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.postgresql',
@@ -83,15 +79,13 @@ DATABASES = {
         'HOST': env('DB_HOST', default='localhost'),
         'PORT': env('DB_PORT', default='5432'),
         'CONN_MAX_AGE': 60,
-        'CONN_HEALTH_CHECKS': True,  # kết nối giữ lại bị server đóng thì tự mở lại
-        'OPTIONS': {'connect_timeout': 5},  # sai host / server chưa chạy: báo lỗi sau 5 giây thay vì treo
+        'CONN_HEALTH_CHECKS': True,
+        'OPTIONS': {'connect_timeout': 5},
     }
 }
 
 AUTH_USER_MODEL = 'accounts.User'
 
-# Chính sách mật khẩu: >= 8 ký tự, có chữ in hoa + chữ số + ký tự đặc biệt, không giống tên tài khoản (email),
-# không trùng mật khẩu đã dùng trong 30 ngày. Thứ tự = thứ tự thông báo lỗi (frontend hiện lỗi đầu tiên).
 AUTH_PASSWORD_VALIDATORS = [
     {'NAME': 'apps.accounts.validators.MinimumLengthValidator', 'OPTIONS': {'min_length': 8}},
     {'NAME': 'apps.accounts.validators.PasswordComplexityValidator'},
@@ -110,15 +104,12 @@ USE_TZ = True
 STATIC_URL = 'static/'
 STATIC_ROOT = BASE_DIR / 'staticfiles'
 
-# File công khai (logo công ty) phục vụ qua MEDIA_URL
 MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
-# File riêng tư (CV): không có URL công khai, chỉ tải qua API có kiểm tra quyền
 PRIVATE_MEDIA_ROOT = BASE_DIR / 'private_media'
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
-# --- Django REST Framework ---
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': ('rest_framework_simplejwt.authentication.JWTAuthentication',),
     'DEFAULT_PERMISSION_CLASSES': ('rest_framework.permissions.IsAuthenticated',),
@@ -133,8 +124,8 @@ REST_FRAMEWORK = {
     'DEFAULT_THROTTLE_RATES': {
         'auth': '20/min',
         'cv_upload': '30/hour',
-        'invitation': '60/hour',  # nhà tuyển dụng gửi thư mời ứng tuyển
-        'ai': '60/hour',  # ứng viên gọi chức năng AI (mỗi lần gọi tốn quota Gemini)
+        'invitation': '60/hour',
+        'ai': '60/hour',
     },
     'COERCE_DECIMAL_TO_STRING': False,
 }
@@ -151,7 +142,6 @@ SIMPLE_JWT = {
 CORS_ALLOWED_ORIGINS = env.list(
     'CORS_ALLOWED_ORIGINS', default=['http://localhost:3000', 'http://127.0.0.1:3000']
 )
-# Cho frontend đọc được tên file khi tải CV
 CORS_EXPOSE_HEADERS = ['Content-Disposition']
 
 SPECTACULAR_SETTINGS = {
@@ -183,24 +173,18 @@ LOGGING = {
     'disable_existing_loggers': False,
     'handlers': {'console': {'class': 'logging.StreamHandler'}},
     'root': {'handlers': ['console'], 'level': 'INFO'},
-    # Thư viện HTTP của google-genai ghi log mọi request ở mức INFO: chỉ giữ cảnh báo / lỗi
     'loggers': {'httpx': {'level': 'WARNING'}},
 }
 
-# --- Nghiệp vụ ---
-# True: công ty phải được admin xác minh mới được đăng tin (đúng thiết kế DB); False tiện cho dev/demo
 EMPLOYER_REQUIRE_VERIFIED_COMPANY = env.bool('EMPLOYER_REQUIRE_VERIFIED_COMPANY', default=False)
 COMPANY_LOGO_MAX_SIZE = 2 * 1024 * 1024
-# CV ứng viên: PDF/DOCX tối đa 5 MB (UC-03); số CV tối đa một ứng viên được lưu (không tính CV đã xóa)
 CV_MAX_SIZE = 5 * 1024 * 1024
 CANDIDATE_MAX_CVS = env.int('CANDIDATE_MAX_CVS', default=10)
 
-# --- AI (apps.ai): cùng tên biến và model với prototype TestAI/.env ---
 LLM_PROVIDER = env('LLM_PROVIDER', default='gemini')
 GEMINI_API_KEY = env('GEMINI_API_KEY', default='')
-# Nhiều model cách nhau dấu phẩy: model đầu quá tải / hết quota thì tự chuyển sang model sau
 GEMINI_CHAT_MODELS = env.list(
     'GEMINI_CHAT_MODEL', default=['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-3.6-flash']
 )
 GEMINI_EMBED_MODEL = env('GEMINI_EMBED_MODEL', default='gemini-embedding-001')
-AI_REQUEST_TIMEOUT = env.int('AI_REQUEST_TIMEOUT', default=60)  # giây, cho mỗi lần gọi Gemini
+AI_REQUEST_TIMEOUT = env.int('AI_REQUEST_TIMEOUT', default=60)

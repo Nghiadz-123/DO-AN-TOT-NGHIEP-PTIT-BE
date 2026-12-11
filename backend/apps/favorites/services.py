@@ -1,10 +1,7 @@
-"""Thêm / bỏ yêu thích. Thao tác lặp lại không lỗi (bấm hai lần, hai tab cùng lúc)."""
 from .models import FavoriteCompany, FavoriteJob
 
 
 def add_favorite_job(candidate, job) -> bool:
-    """Trả về True nếu vừa thêm, False nếu tin đã có trong danh sách yêu thích."""
-    # get_or_create tự xử lý trường hợp hai request tạo cùng lúc (vướng ràng buộc unique thì lấy lại bản ghi)
     _, created = FavoriteJob.objects.get_or_create(candidate=candidate, job=job)
     return created
 

@@ -1,7 +1,3 @@
-"""Bộ giá trị dùng chung giữa tin tuyển dụng (jobs) và hồ sơ ứng viên (candidates).
-
-Đặt ở catalog để hai app ngang hàng không phải import lẫn nhau.
-"""
 from django.db import models
 
 
@@ -20,8 +16,6 @@ class WorkMode(models.TextChoices):
 
 
 class JobLevel(models.TextChoices):
-    """Cấp bậc dùng chung cho mọi ngành nghề (không dùng thang Junior/Middle/Senior riêng của ngành IT)."""
-
     INTERN = 'intern', 'Thực tập sinh'
     FRESHER = 'fresher', 'Mới tốt nghiệp'
     STAFF = 'staff', 'Nhân viên'

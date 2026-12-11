@@ -19,11 +19,9 @@ def detail_url(job_id, action=None):
 
 
 def expire(job):
-    """Giả lập tin đã qua hạn nộp (validate API không cho đặt deadline trong quá khứ)."""
     Job.objects.filter(pk=job.pk).update(deadline=timezone.localdate() - timedelta(days=1))
 
 
-# ---------------------------------------------------------------- tạo / sửa
 def test_create_draft_job(employer_client, job_payload, recruiter):
     res = employer_client.post(JOBS, job_payload(), format='json')
 
@@ -53,7 +51,7 @@ def test_publish_requires_at_least_one_skill(employer_client, job_payload):
 
     assert res.status_code == 400
     assert res.data['code'] == 'skills_required'
-    assert not Job.objects.exists()  # cả thao tác tạo bị rollback
+    assert not Job.objects.exists()
 
 
 @pytest.mark.parametrize(
@@ -75,7 +73,7 @@ def test_create_validation(employer_client, job_payload, overrides, field):
 
     assert res.status_code == 400
     assert field in res.data['errors']
-    assert res.data['detail']  # thông điệp đầu tiên để frontend hiển thị
+    assert res.data['detail']
 
 
 def test_deadline_must_not_be_in_the_past(employer_client, job_payload):
@@ -136,7 +134,6 @@ def test_put_is_not_allowed(employer_client, make_job, job_payload):
     assert employer_client.put(detail_url(job.id), job_payload(), format='json').status_code == 405
 
 
-# ---------------------------------------------------------------- danh sách
 def test_list_only_contains_own_company_jobs(employer_client, make_job, other_recruiter):
     own = make_job(title='Tin của ACME')
     make_job(company=other_recruiter.company, created_by=other_recruiter.user, title='Tin công ty khác')
@@ -196,7 +193,6 @@ def test_list_counts_applicants(employer_client, make_job, make_application):
     assert 'delete' not in item['allowed_actions']
 
 
-# ---------------------------------------------------------------- trạng thái
 def test_status_lifecycle(employer_client, make_job):
     job = make_job(publish=False)
 
@@ -206,10 +202,10 @@ def test_status_lifecycle(employer_client, make_job):
     assert act('publish').data['status'] == 'published'
     paused = act('pause').data
     assert paused['status'] == 'paused' and paused['allowed_actions'] == ['publish', 'close', 'delete']
-    assert act('publish').data['status'] == 'published'  # tiếp tục tuyển
+    assert act('publish').data['status'] == 'published'
     closed = act('close').data
     assert closed['status'] == 'closed' and closed['closed_at'] is not None
-    reopened = act('publish').data  # mở lại
+    reopened = act('publish').data
     assert reopened['status'] == 'published' and reopened['closed_at'] is None
 
 
@@ -235,7 +231,6 @@ def test_expired_status_is_derived_from_deadline(employer_client, make_job):
     assert employer_client.get(JOBS + '?status=published').data['count'] == 0
     assert employer_client.post(detail_url(job.id, 'pause')).status_code == 409
 
-    # Gia hạn -> tự động đang tuyển trở lại
     new_deadline = (timezone.localdate() + timedelta(days=10)).isoformat()
     assert employer_client.patch(detail_url(job.id), {'deadline': new_deadline}, format='json').data['status'] == 'published'
 
@@ -264,7 +259,6 @@ def test_publish_requires_verified_company_when_enabled(employer_client, make_jo
     assert employer_client.post(detail_url(job.id, 'publish')).status_code == 200
 
 
-# ---------------------------------------------------------------- xóa
 def test_delete_job_without_applications_is_soft_delete(employer_client, make_job):
     job = make_job()
 
@@ -284,7 +278,6 @@ def test_cannot_delete_job_with_applications(employer_client, make_job, make_app
     assert Job.objects.filter(pk=job.pk).exists()
 
 
-# ---------------------------------------------------------------- domain event (điểm mở rộng cho AI)
 def test_domain_events_are_sent_after_commit(employer_client, make_job, django_capture_on_commit_callbacks):
     received = []
 

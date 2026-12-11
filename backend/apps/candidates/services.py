@@ -1,4 +1,3 @@
-"""Nghiệp vụ ứng viên: đăng ký, cập nhật hồ sơ."""
 from django.db import transaction
 
 from apps.accounts import services as account_services
@@ -9,7 +8,6 @@ from .models import CandidateProfile
 
 @transaction.atomic
 def register_candidate(*, email: str, password: str, full_name: str, phone: str = '') -> CandidateProfile:
-    """Tạo đồng thời User (role=candidate) + hồ sơ ứng viên rỗng."""
     user = account_services.create_user(
         email=email, password=password, role=UserRole.CANDIDATE, full_name=full_name, phone=phone
     )

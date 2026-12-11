@@ -1,7 +1,3 @@
-"""API tài khoản: đăng nhập / đăng xuất bằng JWT, thông tin tài khoản, đổi mật khẩu, SSO vào Django Admin.
-
-Làm mới token (POST /api/v1/auth/token/refresh/) dùng thẳng TokenRefreshView của simplejwt, khai báo ở urls.py.
-"""
 from django.contrib.auth import login as django_login
 from django.shortcuts import redirect
 from drf_spectacular.types import OpenApiTypes
@@ -29,22 +25,16 @@ from .serializers import (
 TAG = ['Auth']
 
 
-# POST /api/v1/auth/login/
 @extend_schema(tags=TAG, request=LoginSerializer, responses=SessionSerializer)
 class LoginView(TokenObtainPairView):
-    """Đăng nhập bằng email + mật khẩu, trả về access/refresh token và thông tin user."""
-
     serializer_class = LoginSerializer
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = 'auth'
 
 
 class LogoutView(APIView):
-    """Thu hồi refresh token (đưa vào blacklist). Không yêu cầu access token còn hạn."""
-
     permission_classes = [AllowAny]
 
-    # POST /api/v1/auth/logout/
     @extend_schema(tags=TAG, request=LogoutSerializer, responses={204: None})
     def post(self, request):
         body = validated_body(request, LogoutSerializer)
@@ -55,12 +45,10 @@ class LogoutView(APIView):
 class MeView(APIView):
     permission_classes = [IsAuthenticated]
 
-    # GET /api/v1/auth/me/
     @extend_schema(tags=TAG, responses=UserSerializer)
     def get(self, request):
         return Response(UserSerializer(request.user, context={'request': request}).data)
 
-    # PATCH /api/v1/auth/me/
     @extend_schema(tags=TAG, request=AccountUpdateSerializer, responses=UserSerializer)
     def patch(self, request):
         body = validated_body(request, AccountUpdateSerializer, partial=True)
@@ -69,11 +57,8 @@ class MeView(APIView):
 
 
 class ChangePasswordView(APIView):
-    """Đổi mật khẩu. Mọi phiên đăng nhập cũ bị thu hồi; response chứa token mới cho phiên hiện tại."""
-
     permission_classes = [IsAuthenticated]
 
-    # POST /api/v1/auth/change-password/
     @extend_schema(tags=TAG, request=ChangePasswordSerializer, responses=TokenPairSerializer)
     def post(self, request):
         body = validated_body(request, ChangePasswordSerializer)
@@ -82,11 +67,8 @@ class ChangePasswordView(APIView):
 
 
 class SsoAdminView(APIView):
-    """Tự động đăng nhập vào Django Admin bằng JWT token từ frontend."""
-
     permission_classes = [AllowAny]
 
-    # GET /api/v1/auth/sso-admin/?token=<access token>
     @extend_schema(
         tags=TAG,
         summary='Đăng nhập Django Admin bằng access token rồi chuyển tới /admin/',

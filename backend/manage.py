@@ -1,5 +1,4 @@
 #!/usr/bin/env python
-"""Entry point các lệnh Django (migrate, runserver, seed_demo, ...)."""
 import os
 import sys
 

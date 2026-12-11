@@ -1,12 +1,3 @@
-"""Quy tắc trạng thái tin tuyển dụng.
-
-    draft ──publish──▶ published ──pause──▶ paused ──publish──▶ published
-                          │                   │
-                          └──────close────────┴──▶ closed ──publish (mở lại)──▶ published
-
-"expired" không lưu vào DB: tin `published` có deadline < hôm nay được coi là hết hạn.
-Gia hạn deadline (sửa tin) là tin tự động "đang tuyển" trở lại.
-"""
 from django.db.models import Q
 from django.utils import timezone
 
@@ -14,7 +5,6 @@ from .models import JobStatus
 
 PUBLISH, PAUSE, CLOSE, DELETE = 'publish', 'pause', 'close', 'delete'
 
-# hành động -> các trạng thái (hiệu lực) được phép thực hiện
 ACTION_SOURCES = {
     PUBLISH: {JobStatus.DRAFT, JobStatus.PAUSED, JobStatus.CLOSED},
     PAUSE: {JobStatus.PUBLISHED},
@@ -48,11 +38,6 @@ def allowed_actions(job, *, has_applications: bool) -> list[str]:
 
 
 def status_q(status: str, prefix: str = '') -> Q:
-    """Điều kiện lọc theo trạng thái hiệu lực (dùng trong queryset).
-
-    `prefix` để lọc qua quan hệ, vd. `status_q(JobStatus.PUBLISHED, prefix='jobs__')` trên queryset Company.
-    """
-
     def q(**lookups):
         return Q(**{f'{prefix}{field}': value for field, value in lookups.items()})
 

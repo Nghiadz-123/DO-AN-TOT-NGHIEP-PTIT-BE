@@ -1,7 +1,3 @@
-"""Việc làm và công ty mà ứng viên đánh dấu yêu thích (UC-07 "lưu tin", mở rộng thêm công ty).
-
-App đứng trên candidates, jobs, employers: các app đó không biết tới favorites (FK ngược dùng related_name='+').
-"""
 from django.db import models
 from django.utils import timezone
 

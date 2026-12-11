@@ -1,4 +1,3 @@
-"""API trang quản trị hệ thống (/api/v1/admin/...): chỉ admin (role admin hoặc is_staff) dùng được."""
 import pytest
 
 from apps.accounts.models import User, UserRole
@@ -23,7 +22,6 @@ def admin_client(admin_user):
     return client_for(admin_user)
 
 
-# ------------------------------------------------------------------------------------------ quyền truy cập
 def test_requires_system_admin(api_client, candidate_client, employer_client):
     assert api_client.get(f'{ADMIN}/overview/').status_code == 401
     assert candidate_client.get(f'{ADMIN}/overview/').status_code == 403
@@ -38,7 +36,6 @@ def test_staff_user_is_system_admin(recruiter):
     assert client_for(recruiter.user).get(f'{ADMIN}/overview/').status_code == 200
 
 
-# ------------------------------------------------------------------------------------------ tổng quan
 def test_overview_counts_and_recent_items(admin_client, admin_user, recruiter, candidate, make_job, make_application):
     job = make_job()
     make_job(publish=False)
@@ -49,7 +46,7 @@ def test_overview_counts_and_recent_items(admin_client, admin_user, recruiter, c
     assert res.status_code == 200
     data = res.json()
     assert {key: data[key] for key in data if key not in ('recent_users', 'recent_companies')} == {
-        'total_users': 4,  # admin, nhà tuyển dụng, 2 ứng viên
+        'total_users': 4,
         'candidates_count': 2,
         'employers_count': 1,
         'total_companies': 1,
@@ -72,7 +69,6 @@ def test_overview_lists_at_most_five_recent_users(admin_client):
     assert len(admin_client.get(f'{ADMIN}/overview/').json()['recent_users']) == 5
 
 
-# ------------------------------------------------------------------------------------------ người dùng
 def test_list_users_newest_first(admin_client, admin_user, recruiter, candidate):
     res = admin_client.get(f'{ADMIN}/users/')
 
@@ -104,7 +100,7 @@ def test_list_users_returns_newest_100_and_total_count(admin_client):
     data = admin_client.get(f'{ADMIN}/users/').json()
 
     assert len(data['results']) == 100
-    assert data['count'] == 102  # 101 + admin
+    assert data['count'] == 102
 
 
 def test_lock_and_unlock_user(admin_client, candidate):
@@ -150,7 +146,6 @@ def test_update_user_rejects_invalid_values(admin_client, candidate, payload):
 
 
 def test_form_patch_without_is_active_keeps_account_active(admin_client, candidate):
-    # multipart: trường boolean vắng mặt không được hiểu là false (không khóa nhầm tài khoản)
     res = admin_client.patch(f'{ADMIN}/users/{candidate.user.pk}/', {'role': 'employer'}, format='multipart')
 
     candidate.user.refresh_from_db()
@@ -168,7 +163,6 @@ def test_list_and_detail_urls_only_accept_their_own_methods(admin_client, candid
         assert admin_client.patch(url, {}, format='json').status_code == 405
 
 
-# ------------------------------------------------------------------------------------------ doanh nghiệp
 def test_list_companies(admin_client, recruiter, make_employer):
     make_employer(company_name='Khách sạn Biển Xanh')
 
@@ -182,7 +176,7 @@ def test_list_companies(admin_client, recruiter, make_employer):
     assert acme == {
         'id': str(recruiter.company.pk),
         'name': 'ACME',
-        'tax_code': '',  # NULL trong DB -> chuỗi rỗng
+        'tax_code': '',
         'verification_status': recruiter.company.verification_status,
         'phone': '',
         'email': '',
@@ -229,7 +223,6 @@ def test_update_missing_company(admin_client):
     assert res.json()['detail'] == 'Công ty không tồn tại.'
 
 
-# ------------------------------------------------------------------------------------------ tin tuyển dụng
 def test_list_jobs(admin_client, make_job):
     published = make_job(title='Nhân viên bán hàng')
     draft = make_job(title='Kế toán tổng hợp', publish=False)

@@ -18,7 +18,6 @@ def test_add_list_and_remove_favorite_job(candidate_client, make_job):
     assert res.status_code == 201, res.data
     assert res.data['title'] == 'Kế toán tổng hợp'
     assert res.data['favorited_at']
-    # Thêm lần nữa: không tạo trùng
     assert candidate_client.post(JOBS, {'job_id': str(job.id)}, format='json').status_code == 200
     assert FavoriteJob.objects.count() == 1
     listed = candidate_client.get(JOBS).data
@@ -27,7 +26,7 @@ def test_add_list_and_remove_favorite_job(candidate_client, make_job):
 
     assert candidate_client.delete(f'{JOBS}{job.id}/').status_code == 204
     assert candidate_client.get(JOBS).data['count'] == 0
-    assert candidate_client.delete(f'{JOBS}{job.id}/').status_code == 204  # bỏ lần nữa cũng không lỗi
+    assert candidate_client.delete(f'{JOBS}{job.id}/').status_code == 204
 
 
 def test_draft_or_unknown_job_cannot_be_favorited(candidate_client, make_job, recruiter):
@@ -55,14 +54,14 @@ def test_closed_job_stays_deleted_job_disappears(candidate_client, make_job):
 
 
 def test_favorite_companies(candidate_client, recruiter, other_recruiter, make_job):
-    make_job()  # ACME có 1 tin đang tuyển
+    make_job()
 
     res = candidate_client.post(COMPANIES, {'company_id': str(recruiter.company.id)}, format='json')
 
     assert res.status_code == 201, res.data
     assert (res.data['name'], res.data['open_job_count']) == ('ACME', 1)
     candidate_client.post(COMPANIES, {'company_id': str(other_recruiter.company.id)}, format='json')
-    other_recruiter.company.soft_delete()  # công ty đã xóa không còn hiển thị
+    other_recruiter.company.soft_delete()
     assert [c['name'] for c in candidate_client.get(COMPANIES).data['results']] == ['ACME']
     assert candidate_client.get(IDS).data['companies'] == [str(recruiter.company.id)]
 
@@ -78,7 +77,6 @@ def test_favorites_are_private(candidate_client, candidate, make_job, make_candi
 
     assert candidate_client.get(JOBS).data['count'] == 0
     assert candidate_client.get(IDS).data == {'jobs': [], 'companies': []}
-    # Bỏ yêu thích theo id tin / công ty chỉ ảnh hưởng ứng viên đang đăng nhập
     candidate_client.delete(f'{JOBS}{job.id}/')
     candidate_client.delete(f'{COMPANIES}{recruiter.company.id}/')
     assert FavoriteJob.objects.filter(candidate=other).exists()

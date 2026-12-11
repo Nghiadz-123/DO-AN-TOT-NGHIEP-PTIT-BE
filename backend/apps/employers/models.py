@@ -94,8 +94,6 @@ class RecruiterStatus(models.TextChoices):
 
 
 class Recruiter(UUIDModel, TimeStampedModel):
-    """Nhà tuyển dụng = User (role=employer) thuộc về một Company."""
-
     user = models.OneToOneField(
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='recruiter', verbose_name='tài khoản'
     )

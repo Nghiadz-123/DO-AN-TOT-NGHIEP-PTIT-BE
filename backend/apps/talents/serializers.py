@@ -11,9 +11,6 @@ from .matching import WEIGHTS
 
 
 class TalentCandidateSerializer(serializers.ModelSerializer):
-    """Hồ sơ ứng viên nhà tuyển dụng tìm thấy. Không gồm email / số điện thoại: nhà tuyển dụng liên hệ qua
-    thư mời ứng tuyển (hoặc thông tin trên CV)."""
-
     full_name = serializers.CharField(source='user.full_name')
     location = LocationSerializer(read_only=True, allow_null=True)
 
@@ -47,16 +44,12 @@ class TalentInvitationSerializer(serializers.ModelSerializer):
 
 
 class TalentProfileSerializer(serializers.Serializer):
-    """Một ứng viên công khai CV (selectors.TalentProfile)."""
-
     candidate = TalentCandidateSerializer()
     cv = TalentCVSerializer(help_text='CV chính ứng viên công khai')
     invitation = TalentInvitationSerializer(allow_null=True, help_text='Thư mời gần nhất công ty đã gửi (null: chưa mời)')
 
 
 class TalentMatchSerializer(serializers.Serializer):
-    """Một ứng viên phù hợp (selectors.TalentMatch)."""
-
     candidate = TalentCandidateSerializer()
     cv = TalentCVSerializer(help_text='CV mặc định của ứng viên, dùng để so khớp')
     score = serializers.IntegerField(source='match.score', help_text='Điểm phù hợp 0-100')

@@ -7,11 +7,6 @@ from .selectors import get_candidate_profile
 
 
 class IsCandidate(RolePermission):
-    """User role=candidate và đã có hồ sơ ứng viên.
-
-    Gắn hồ sơ vào request.candidate để view dùng lại, không query lần nữa.
-    """
-
     role = UserRole.CANDIDATE
     message = 'Chức năng này chỉ dành cho ứng viên.'
 
@@ -27,11 +22,6 @@ class IsCandidate(RolePermission):
 
 
 class CandidateAccessMixin:
-    """Mixin cho view của ứng viên: mọi truy vấn phải giới hạn theo `self.candidate`.
-
-    Dữ liệu của ứng viên khác trả về 404 (không lộ sự tồn tại), không phải 403.
-    """
-
     permission_classes = [IsCandidate]
 
     @cached_property

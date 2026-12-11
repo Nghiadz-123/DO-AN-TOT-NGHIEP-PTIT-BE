@@ -123,10 +123,7 @@ class EmployerDashboardSerializer(serializers.Serializer):
     recent_applications = EmployerApplicationListSerializer(many=True)
 
 
-# ============================================================================ phía ứng viên
 class CandidateJobBriefSerializer(serializers.ModelSerializer):
-    """Tin đã ứng tuyển, nhìn từ phía ứng viên."""
-
     company = CompanyBriefSerializer(read_only=True)
     location = LocationSerializer(read_only=True)
     status = serializers.SerializerMethodField(help_text='Trạng thái hiệu lực của tin (published quá hạn -> expired)')
@@ -140,16 +137,12 @@ class CandidateJobBriefSerializer(serializers.ModelSerializer):
 
 
 class CandidateStatusHistorySerializer(serializers.ModelSerializer):
-    """Lịch sử trạng thái cho ứng viên: không gồm ghi chú nội bộ và người thao tác phía NTD."""
-
     class Meta:
         model = ApplicationStatusHistory
         fields = ['from_status', 'to_status', 'created_at']
 
 
 class CandidateApplicationListSerializer(serializers.ModelSerializer):
-    """Hồ sơ đã nộp. Không trả đánh giá, lý do từ chối, ghi chú nội bộ của nhà tuyển dụng."""
-
     job = CandidateJobBriefSerializer(read_only=True)
     cv = CVBriefSerializer(read_only=True)
     applied_at = serializers.DateTimeField(source='created_at', read_only=True)
@@ -171,7 +164,6 @@ class CandidateApplicationDetailSerializer(CandidateApplicationListSerializer):
 
 
 class CandidateApplySerializer(serializers.Serializer):
-    # Bản nháp / tin của công ty đã xóa coi như không tồn tại; tin đã đóng, hết hạn do service báo lỗi
     job_id = serializers.PrimaryKeyRelatedField(
         source='job',
         queryset=Job.objects.exclude(status=JobStatus.DRAFT).filter(company__deleted_at__isnull=True),

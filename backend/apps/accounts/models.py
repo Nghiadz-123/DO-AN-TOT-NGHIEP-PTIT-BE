@@ -15,8 +15,6 @@ class UserRole(models.TextChoices):
 
 
 class User(UUIDModel, AbstractBaseUser, PermissionsMixin):
-    """Đăng nhập bằng email. Hồ sơ theo vai trò nằm ở app tương ứng (employers.Recruiter, ...)."""
-
     email = models.EmailField('email', max_length=254, unique=True)
     full_name = models.CharField('họ tên', max_length=150, blank=True)
     phone = models.CharField('số điện thoại', max_length=20, blank=True, validators=[phone_validator])
@@ -30,8 +28,6 @@ class User(UUIDModel, AbstractBaseUser, PermissionsMixin):
 
     objects = UserManager()
 
-    # Mật khẩu (đã băm) ngay trước lần set_password() chưa lưu; khi save(), PasswordHistoryValidator
-    # (accounts/validators.py) ghi nó vào password_history. Không phải cột trong DB.
     previous_password_hash = ''
 
     USERNAME_FIELD = 'email'
@@ -49,7 +45,7 @@ class User(UUIDModel, AbstractBaseUser, PermissionsMixin):
         return self.email
 
     def set_password(self, raw_password):
-        if self._password is None:  # chưa có mật khẩu mới nào đang chờ lưu: giữ lại mật khẩu đang dùng
+        if self._password is None:
             self.previous_password_hash = self.password
         super().set_password(raw_password)
 
@@ -65,11 +61,6 @@ class User(UUIDModel, AbstractBaseUser, PermissionsMixin):
 
 
 class PasswordHistory(models.Model):
-    """Mật khẩu cũ (đã băm) của tài khoản, ghi lúc bị thay: chặn dùng lại mật khẩu trong N ngày gần đây.
-
-    Ghi / dọn bởi PasswordHistoryValidator (accounts/validators.py); bản ghi quá N ngày bị xóa ở lần đổi kế tiếp.
-    """
-
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='password_history')
     password = models.CharField('mật khẩu cũ (đã băm)', max_length=128)
     replaced_at = models.DateTimeField('bị thay lúc', default=timezone.now)

@@ -6,7 +6,6 @@ phone_validator = RegexValidator(
     r'^\+?[0-9][0-9 .()-]{7,19}$', 'Số điện thoại không hợp lệ.'
 )
 
-# Mã số thuế VN: 10 chữ số, chi nhánh thêm "-" + 3 chữ số
 tax_code_validator = RegexValidator(
     r'^\d{10}(-\d{3})?$', 'Mã số thuế gồm 10 chữ số (chi nhánh: 10 số + "-" + 3 số).'
 )

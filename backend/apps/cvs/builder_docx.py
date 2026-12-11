@@ -1,9 +1,3 @@
-"""Dựng file DOCX từ nội dung CV tạo trên web (trình dựng CV).
-
-Chỉ dùng thư viện chuẩn (zipfile) giống docx_parser nên không thêm phụ thuộc. Kết quả là CV thật: tải xuống,
-gửi nhà tuyển dụng, bóc tách (cvs.parsers) và dùng cho AI như file ứng viên tự tải lên.
-Đầu ra ổn định theo nội dung (cố định thời gian trong zip) để SHA-256 chỉ đổi khi nội dung CV đổi.
-"""
 import io
 import re
 import zipfile
@@ -58,7 +52,6 @@ _STYLES = (
 
 
 def _text(value) -> str:
-    """Giá trị người dùng nhập -> chuỗi sạch (nội dung JSON có thể sai kiểu)."""
     if value is None or isinstance(value, (dict, list)):
         return ''
     return _CONTROL_CHARS.sub('', str(value)).strip()
@@ -90,7 +83,6 @@ def _skills(content: dict) -> list[str]:
 
 
 def has_content(content: dict) -> bool:
-    """Đủ nội dung để thành một CV: có họ tên và ít nhất một mục."""
     return bool(_text(content.get('fullName'))) and bool(
         _text(content.get('summary'))
         or _experiences(content)
@@ -101,7 +93,6 @@ def has_content(content: dict) -> bool:
 
 
 def cv_title(content: dict) -> str:
-    """Tên CV trong danh sách "CV của tôi", vd. "Nguyễn Văn An - Backend Developer"."""
     return ' - '.join(p for p in (_text(content.get('fullName')), _text(content.get('title'))) if p)[:150]
 
 
@@ -132,7 +123,6 @@ def _paragraph(*runs: str, before=0, after=None, border=False, tab_right=False) 
 
 
 def _lines(text: str) -> list[str]:
-    """Mỗi dòng người dùng gõ là một đoạn văn (docx_parser cũng đọc theo từng đoạn)."""
     return [line.strip() for line in text.replace('\r\n', '\n').replace('\r', '\n').split('\n') if line.strip()]
 
 

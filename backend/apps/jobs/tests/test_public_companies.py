@@ -27,7 +27,6 @@ def test_directory_lists_alive_companies_with_open_job_count(api_client, recruit
     res = api_client.get(COMPANIES)
 
     assert res.status_code == 200
-    # Chỉ đếm tin đang tuyển; công ty có nhiều tin đang tuyển đứng trước
     assert [(c['name'], c['open_job_count']) for c in res.data['results']] == [('ACME', 1), ('Other Corp', 0)]
     assert {'logo_url', 'location', 'industry', 'company_size', 'verification_status'} <= res.data['results'][0].keys()
 

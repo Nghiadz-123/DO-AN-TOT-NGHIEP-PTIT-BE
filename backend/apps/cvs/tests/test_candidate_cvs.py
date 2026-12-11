@@ -23,8 +23,6 @@ def url(cv_id, action=None):
 
 @pytest.fixture
 def upload(candidate_client, django_capture_on_commit_callbacks):
-    """Upload như frontend rồi chạy các callback sau commit (bóc tách CV) như môi trường thật."""
-
     def do(file, client=None, **data):
         with django_capture_on_commit_callbacks(execute=True):
             return (client or candidate_client).post(CVS, {'file': file, **data}, format='multipart')
@@ -32,7 +30,6 @@ def upload(candidate_client, django_capture_on_commit_callbacks):
     return do
 
 
-# ---------------------------------------------------------------- upload & bóc tách
 def test_upload_pdf_is_parsed(upload, candidate_client, candidate):
     file = SimpleUploadedFile(
         'NguyenVanAn_Backend_CV.pdf',
@@ -44,9 +41,9 @@ def test_upload_pdf_is_parsed(upload, candidate_client, candidate):
     res = upload(file)
 
     assert res.status_code == 201, res.data
-    assert res.data['title'] == 'NguyenVanAn Backend CV'  # mặc định lấy theo tên file
+    assert res.data['title'] == 'NguyenVanAn Backend CV'
     assert (res.data['original_filename'], res.data['mime_type']) == ('NguyenVanAn_Backend_CV.pdf', 'application/pdf')
-    assert res.data['is_default'] is True  # CV đầu tiên là mặc định
+    assert res.data['is_default'] is True
     assert res.data['file_url'].endswith(f'/api/v1/candidate/cvs/{res.data["id"]}/file/')
 
     data = candidate_client.get(url(res.data['id'])).data
@@ -59,7 +56,7 @@ def test_upload_pdf_is_parsed(upload, candidate_client, candidate):
     }
     cv = CV.objects.get(pk=res.data['id'])
     assert cv.candidate == candidate
-    assert cv.file.name.startswith(f'cvs/{candidate.id}/')  # tên lưu trữ ngẫu nhiên, không dùng tên file gốc
+    assert cv.file.name.startswith(f'cvs/{candidate.id}/')
     assert len(cv.file_hash) == 64
 
 
@@ -85,7 +82,7 @@ def test_upload_docx_keeps_vietnamese_and_reads_header(upload, candidate_client)
 def test_scanned_pdf_fails_with_clear_message_and_can_be_retried(upload, candidate_client):
     res = upload(SimpleUploadedFile('scan.pdf', pdf_bytes(), content_type='application/pdf'))
 
-    assert res.status_code == 201  # file vẫn được lưu, chỉ bóc tách thất bại
+    assert res.status_code == 201
     data = candidate_client.get(url(res.data['id'])).data
     assert data['parse_status'] == 'failed'
     assert 'dạng ảnh hoặc bản scan' in data['parse_error']
@@ -93,7 +90,7 @@ def test_scanned_pdf_fails_with_clear_message_and_can_be_retried(upload, candida
 
     retry = candidate_client.post(url(res.data['id'], 'reparse'))
     assert retry.status_code == 200
-    assert retry.data['parse_status'] == 'pending'  # đã xếp lịch bóc tách lại
+    assert retry.data['parse_status'] == 'pending'
 
 
 def test_password_protected_pdf_fails(upload, candidate_client):
@@ -118,14 +115,13 @@ def test_completed_cv_cannot_be_reparsed(upload, candidate_client, cv_upload):
     assert res.data['code'] == 'invalid_parse_status'
 
 
-# ---------------------------------------------------------------- kiểm tra file
 @pytest.mark.parametrize(
     'name, content',
     [
-        ('cv.doc', b'\xd0\xcf\x11\xe0 word 97'),                     # Word 97-2003 không hỗ trợ
-        ('cv.png', b'\x89PNG\r\n\x1a\n'),                            # ảnh
-        ('cv.pdf', b'day khong phai pdf'),                           # đổi đuôi
-        ('cv.docx', b'%PDF-1.4 thuc chat la pdf'),                   # đuôi không khớp nội dung
+        ('cv.doc', b'\xd0\xcf\x11\xe0 word 97'),
+        ('cv.png', b'\x89PNG\r\n\x1a\n'),
+        ('cv.pdf', b'day khong phai pdf'),
+        ('cv.docx', b'%PDF-1.4 thuc chat la pdf'),
         ('cv.pdf', docx_bytes('Noi dung DOCX nhung dat ten la pdf')),
         ('cv.docx', b'PK\x03\x04 zip hong'),
     ],
@@ -201,18 +197,17 @@ def test_limit_number_of_cvs(candidate_client, upload, cv_upload):
     assert res.data['code'] == 'cv_limit_reached'
 
 
-# ---------------------------------------------------------------- danh sách / chi tiết / phân quyền
 def test_list_only_own_cvs_default_first(candidate_client, upload, cv_upload, make_candidate):
     first = upload(cv_upload(), title='CV 1').data
     second = upload(cv_upload(kind='docx'), title='CV 2').data
-    make_candidate()  # ứng viên khác cũng có CV
+    make_candidate()
 
     res = candidate_client.get(CVS)
 
     assert res.status_code == 200
-    assert [cv['id'] for cv in res.data] == [first['id'], second['id']]  # CV mặc định đứng đầu, không phân trang
+    assert [cv['id'] for cv in res.data] == [first['id'], second['id']]
     assert res.data[0]['application_count'] == 0
-    assert 'raw_text' not in res.data[0]  # danh sách không trả văn bản dài
+    assert 'raw_text' not in res.data[0]
 
 
 def test_cannot_access_other_candidate_cv(candidate_client, make_candidate):
@@ -229,7 +224,6 @@ def test_employer_cannot_use_cv_api(employer_client):
     assert employer_client.get(CVS).status_code == 403
 
 
-# ---------------------------------------------------------------- sửa / mặc định / xóa
 def test_rename_cv(candidate_client, upload, cv_upload):
     cv_id = upload(cv_upload()).data['id']
 
@@ -243,7 +237,7 @@ def test_rename_cv(candidate_client, upload, cv_upload):
 
 def test_switch_default_cv(candidate_client, upload, cv_upload):
     first = upload(cv_upload()).data['id']
-    second = upload(cv_upload(), is_default='true').data['id']  # đặt mặc định ngay khi upload
+    second = upload(cv_upload(), is_default='true').data['id']
     assert not CV.objects.get(pk=first).is_default
 
     res = candidate_client.post(url(first, 'set-default'))
@@ -266,10 +260,10 @@ def test_delete_unused_cv_removes_file_and_promotes_next_default(
 
     assert res.status_code == 204
     assert candidate_client.get(url(default)).status_code == 404
-    assert not storage.exists(stored)  # dữ liệu cá nhân không còn dùng thì xóa file
+    assert not storage.exists(stored)
     deleted = CV.all_objects.get(pk=default)
     assert deleted.deleted_at is not None and deleted.file.name == ''
-    assert CV.objects.get(pk=older).is_default  # CV còn lại trở thành mặc định
+    assert CV.objects.get(pk=older).is_default
     assert candidate_client.get('/api/v1/auth/me/').data['profile']['cv_count'] == 1
 
 
@@ -287,7 +281,7 @@ def test_delete_cv_used_in_application_keeps_file_for_employer(
 
     assert candidate_client.get(CVS).data == []
     res = employer_client.get(f'/api/v1/employer/applications/{application.id}/cv/')
-    assert res.status_code == 200  # NTD vẫn xem được đúng bản CV đã nhận
+    assert res.status_code == 200
     assert b''.join(res.streaming_content).startswith(b'%PDF')
 
 
@@ -299,7 +293,6 @@ def test_deleted_cv_can_be_uploaded_again(candidate_client, upload):
     assert upload(SimpleUploadedFile('a.pdf', content)).status_code == 201
 
 
-# ---------------------------------------------------------------- xem / tải file
 def test_view_and_download_cv(candidate_client, upload):
     content = pdf_bytes('Nguyen Van An - Frontend Developer, ReactJS')
     cv_id = upload(SimpleUploadedFile('CV Nguyễn Văn An.pdf', content)).data['id']
@@ -318,11 +311,10 @@ def test_view_and_download_cv(candidate_client, upload):
 def test_cv_file_is_not_publicly_served(upload, cv_upload, api_client):
     cv = CV.objects.get(pk=upload(cv_upload()).data['id'])
 
-    assert cv.file.url is None  # PrivateMediaStorage: không có URL công khai
+    assert cv.file.url is None
     assert api_client.get(url(cv.id, 'file')).status_code == 401
 
 
-# ---------------------------------------------------------------- domain event (điểm mở rộng cho AI)
 def test_domain_events_are_sent_after_commit(candidate_client, cv_upload, django_capture_on_commit_callbacks):
     received = []
 
@@ -347,18 +339,17 @@ def test_domain_events_are_sent_after_commit(candidate_client, cv_upload, django
 def test_parse_command_processes_pending_cvs(make_candidate):
     from django.core.management import call_command
 
-    _, cv = make_candidate()  # CV tạo trực tiếp (như dữ liệu cũ): chưa bóc tách
+    _, cv = make_candidate()
     assert cv.parse_status == 'pending'
 
     call_command('parse_cvs', stdout=io.StringIO())
 
     cv.refresh_from_db()
-    assert cv.parse_status == 'failed'  # nội dung giả '%PDF-1.4 test cv' không phải PDF hợp lệ
+    assert cv.parse_status == 'failed'
     assert cv.parse_error
 
 
 def test_other_candidate_upload_is_independent(upload, make_candidate):
-    """Cùng một file, hai ứng viên khác nhau đều upload được (kiểm tra trùng chỉ trong phạm vi một ứng viên)."""
     content = pdf_bytes('Mau CV chung tai tu mang, Python Django')
     upload(SimpleUploadedFile('a.pdf', content))
     other, _ = make_candidate()
@@ -368,7 +359,6 @@ def test_other_candidate_upload_is_independent(upload, make_candidate):
     assert res.status_code == 201
 
 
-# ---------------------------------------------------------------- CV tự tạo -> "CV của tôi"
 BUILDER = '/api/v1/candidate/cv-builder/'
 
 
@@ -407,7 +397,6 @@ def test_builder_save_adds_cv_to_list(save_builder, candidate_client):
 
 
 def test_builder_save_again_updates_same_cv(save_builder, candidate_client):
-    """CV chưa dùng ứng tuyển: sửa nội dung thì thay file của chính CV đó, không thêm CV mới."""
     first = save_builder(builder_content())
     changed = save_builder(builder_content(summary='Năm năm kinh nghiệm.'))
 
@@ -446,7 +435,6 @@ def test_builder_save_empty_content_does_not_create_cv(save_builder, candidate_c
 
 @override_settings(CANDIDATE_MAX_CVS=0)
 def test_builder_save_rejected_when_cv_limit_reached(save_builder, candidate_client):
-    """Hết lượt CV: cả lần lưu bị hủy (một transaction), nội dung chưa được lưu."""
     res = save_builder(builder_content())
 
     assert res.status_code == 400

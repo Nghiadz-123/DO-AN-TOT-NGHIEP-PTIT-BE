@@ -11,7 +11,6 @@ pytestmark = pytest.mark.django_db
 
 
 def test_seed_demo_has_talents_and_invitations(django_capture_on_commit_callbacks):
-    # Bóc tách CV và các event sau khi nộp hồ sơ chạy sau commit như khi dùng thật
     with django_capture_on_commit_callbacks(execute=True):
         call_command('seed_demo', '--force', stdout=io.StringIO())
 
@@ -22,13 +21,11 @@ def test_seed_demo_has_talents_and_invitations(django_capture_on_commit_callback
     best = results[0]
     assert best['candidate']['full_name'] == 'Nguyễn Văn An'
     assert best['matched_skills'] == ['Bán hàng', 'Đàm phán', 'Chăm sóc khách hàng', 'Tin học văn phòng']
-    # Đỗ Mai Linh không công khai CV nhưng đã ứng tuyển vào Sao Việt nên vẫn được gợi ý
     linh = next(r for r in results if r['candidate']['full_name'] == 'Đỗ Mai Linh')
     assert linh['application_id']
     huy = next(r for r in results if r['candidate']['full_name'] == 'Vũ Quốc Huy')
     assert huy['invitation']['status'] == 'declined'
 
-    # Tìm ứng viên: chỉ ứng viên công khai CV (không có Đỗ Mai Linh)
     pool = recruiter.get('/api/v1/employer/talents/').data
     assert pool['count'] == 5
     assert 'Đỗ Mai Linh' not in [item['candidate']['full_name'] for item in pool['results']]

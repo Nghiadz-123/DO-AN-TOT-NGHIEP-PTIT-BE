@@ -1,11 +1,3 @@
-"""Gợi ý việc làm cho một CV (recommend_jobs của prototype TestAI/pipeline.py).
-
-Giai đoạn 1 (rẻ, nhanh — mỗi lần mở trang): cosine embedding CV ↔ tin đang tuyển + tỉ lệ kỹ năng bắt buộc của
-tin có trong CV -> điểm = 60·sim + 40·skill_overlap (công thức TestAI khi không rerank).
-Giai đoạn 2 (khi ứng viên bấm "AI đánh giá chi tiết" một tin): LLM đọc hồ sơ CV + tin, cho điểm 0-100, kỹ năng
-khớp / thiếu và nhận xét -> điểm = 0.5·llm + 30·sim + 20·skill_overlap (công thức TestAI khi rerank). Kết quả lưu
-ở bảng match_results và dùng lại tới khi CV hoặc nội dung tin thay đổi.
-"""
 import json
 import logging
 from dataclasses import dataclass, field
@@ -22,22 +14,21 @@ from . import cv_analysis
 
 logger = logging.getLogger(__name__)
 
-DEFAULT_LIMIT = 20  # số việc làm trang "Việc làm phù hợp" hiển thị, cũng là số tin gửi kèm khi gợi ý sửa CV
+DEFAULT_LIMIT = 20
 MAX_LIMIT = 50
-UNKNOWN_OVERLAP = 0.5  # tin không khai kỹ năng: không cộng cũng không trừ điểm kỹ năng
-# Hồ sơ CV gửi cho LLM khi đánh giá: bỏ thông tin liên hệ (không cần để đánh giá)
+UNKNOWN_OVERLAP = 0.5
 PRIVATE_PROFILE_FIELDS = ('email', 'phone')
 
 
 @dataclass
 class JobRecommendation:
-    job: object  # Job
-    similarity: float  # cosine CV - tin, 0-1
-    skill_overlap: float  # tỉ lệ kỹ năng bắt buộc của tin có trong CV, 0-1
-    matched_skills: list = field(default_factory=list)  # tên kỹ năng của tin CV đã có
+    job: object
+    similarity: float
+    skill_overlap: float
+    matched_skills: list = field(default_factory=list)
     missing_skills: list = field(default_factory=list)
     reasons: list = field(default_factory=list)
-    evaluation: JobMatch | None = None  # kết quả AI đánh giá chi tiết (nếu đã có và còn hiệu lực)
+    evaluation: JobMatch | None = None
 
     @property
     def score(self) -> int:
@@ -49,7 +40,6 @@ class JobRecommendation:
 
 
 def recommend_jobs(cv, *, limit: int = DEFAULT_LIMIT) -> list[JobRecommendation]:
-    """Các tin đang tuyển phù hợp nhất với CV, điểm cao trước."""
     cv_analysis.ensure_ready(cv)
     analysis = cv_analysis.get_analysis(cv)
     profile = cv_analysis.ensure_profile(cv, analysis)
@@ -68,7 +58,6 @@ def recommend_jobs(cv, *, limit: int = DEFAULT_LIMIT) -> list[JobRecommendation]
 
 
 def evaluate_job(cv, job) -> JobRecommendation:
-    """AI đánh giá chi tiết một tin (job lấy từ jobs.selectors.public_jobs); luôn gọi lại LLM."""
     item, analysis, profile = _match_one(cv, job)
 
     cv_brief = {key: value for key, value in profile.items() if key not in PRIVATE_PROFILE_FIELDS}
@@ -86,7 +75,6 @@ def evaluate_job(cv, job) -> JobRecommendation:
 
 
 def _match_one(cv, job):
-    """(JobRecommendation kèm kết quả AI đánh giá còn hiệu lực, CVAnalysis, hồ sơ CV)."""
     cv_analysis.ensure_ready(cv)
     analysis = cv_analysis.get_analysis(cv)
     profile = cv_analysis.ensure_profile(cv, analysis)
@@ -103,7 +91,6 @@ def _recommendation(job, similarity: float, profile: dict, cv_text: str) -> JobR
         [js.skill for js in job_skills], cv_skills=profile.get('skills') or [], cv_text=cv_text
     )
     found_ids = {skill.pk for skill in found}
-    # Tỉ lệ khớp tính trên kỹ năng bắt buộc (như TestAI); tin chỉ có kỹ năng ưu tiên thì tính trên tất cả
     basis = [js for js in job_skills if js.is_required] or job_skills
     overlap = sum(js.skill_id in found_ids for js in basis) / len(basis) if basis else UNKNOWN_OVERLAP
     similarity = min(max(similarity, 0.0), 1.0)
@@ -118,7 +105,6 @@ def _recommendation(job, similarity: float, profile: dict, cv_text: str) -> JobR
 
 
 def _attach_evaluations(cv, cv_hash: str, items: list[JobRecommendation]) -> None:
-    """Gắn kết quả AI đánh giá đã lưu, bỏ qua kết quả cũ (CV bóc tách lại hoặc tin đã sửa nội dung)."""
     by_job = {item.job.pk: item for item in items}
     for match in JobMatch.objects.filter(cv=cv, job_id__in=by_job, cv_hash=cv_hash):
         item = by_job[match.job_id]
@@ -127,7 +113,6 @@ def _attach_evaluations(cv, cv_hash: str, items: list[JobRecommendation]) -> Non
 
 
 def _reasons(job, job_skills, found_ids: set, similarity: float, profile: dict) -> list[str]:
-    """Giải thích ngắn bằng tiếng Việt cho ứng viên."""
     reasons = [f'Nội dung CV tương đồng {round(similarity * 100)}% với mô tả công việc']
     required = [js for js in job_skills if js.is_required]
     if required:

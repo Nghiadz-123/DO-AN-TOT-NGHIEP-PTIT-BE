@@ -19,8 +19,6 @@ class CVParsedStatsSerializer(serializers.Serializer):
 
 
 class CVParsedDataSerializer(serializers.Serializer):
-    """Chỉ dùng cho tài liệu OpenAPI. Module AI có thể bổ sung thêm khóa vào cùng JSON."""
-
     version = serializers.IntegerField()
     source = serializers.CharField(help_text='parser: lấy bằng rule, không dùng AI')
     stats = CVParsedStatsSerializer()
@@ -29,12 +27,10 @@ class CVParsedDataSerializer(serializers.Serializer):
 
 @extend_schema_field(CVParsedDataSerializer(allow_null=True))
 class ParsedDataField(serializers.JSONField):
-    """Trả nguyên JSON đã lưu (không lọc khóa) nhưng mô tả cấu trúc trong Swagger."""
+    pass
 
 
 class CVSerializer(serializers.ModelSerializer):
-    """Một CV trong danh sách "CV của tôi"."""
-
     application_count = serializers.IntegerField(read_only=True, help_text='Số lần đã dùng CV này để ứng tuyển')
     file_url = serializers.SerializerMethodField(
         help_text='Link xem file (cần access token như mọi API); thêm ?download=1 để tải về'
@@ -70,7 +66,6 @@ class CVUploadSerializer(serializers.Serializer):
     )
 
     def validate_file(self, value):
-        # Django ValidationError của validator được DRF đổi thành lỗi của trường `file`
         self._mime_type = validate_cv_file(value)
         return value
 
@@ -93,8 +88,6 @@ class CVBuilderDocumentSerializer(serializers.Serializer):
 
 
 class CVBuilderSerializer(serializers.Serializer):
-    """CV tự tạo đã lưu. Chưa lưu lần nào thì mọi trường là null."""
-
     content = serializers.JSONField(allow_null=True, help_text='Nội dung trang Tạo CV (JSON)')
     updated_at = serializers.DateTimeField(allow_null=True)
     cv = CVDetailSerializer(allow_null=True, help_text='CV trong "CV của tôi" được dựng từ nội dung này')

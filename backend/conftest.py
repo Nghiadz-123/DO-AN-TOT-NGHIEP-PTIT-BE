@@ -1,4 +1,3 @@
-"""Fixture pytest dùng chung: nhà tuyển dụng, ứng viên, API client đã đăng nhập, factory tạo tin / CV / hồ sơ."""
 import io
 import itertools
 import zipfile
@@ -44,13 +43,11 @@ def make_employer(db):
 
 @pytest.fixture
 def recruiter(make_employer):
-    """Owner của công ty ACME."""
     return make_employer(email='owner@acme.test', company_name='ACME')
 
 
 @pytest.fixture
 def member(recruiter):
-    """Recruiter thường (member) cùng công ty ACME."""
     user = User.objects.create_user(email='member@acme.test', password=PASSWORD, role=UserRole.EMPLOYER,
                                     full_name='Thành viên')
     return Recruiter.objects.create(user=user, company=recruiter.company, company_role=CompanyRole.MEMBER,
@@ -143,8 +140,6 @@ def make_candidate(db):
 
 @pytest.fixture
 def make_talent(make_candidate):
-    """Ứng viên có CV mặc định đã bóc tách văn bản `cv_text`; mặc định bật công khai CV."""
-
     def factory(cv_text='', is_public=True, full_name='Nguyễn Văn A', headline='', **profile_fields):
         profile, cv = make_candidate(full_name=full_name, headline=headline)
         CV.objects.filter(pk=cv.pk).update(is_default=True, raw_text=cv_text, parse_status='completed')
@@ -169,10 +164,8 @@ def make_application(make_candidate, recruiter):
     return factory
 
 
-# ------------------------------------------------------------------------------------------ ứng viên & CV
 @pytest.fixture
 def candidate(db):
-    """Ứng viên đăng ký qua service như API thật (chưa có CV)."""
     return candidate_services.register_candidate(
         email='candidate@test.com', password=PASSWORD, full_name='Nguyễn Văn A', phone='0912345678'
     )
@@ -184,12 +177,10 @@ def candidate_client(candidate):
 
 
 def pdf_bytes(*lines: str) -> bytes:
-    """PDF 1 trang có lớp chữ (font chuẩn nên tiếng Việt bị bỏ dấu); không truyền dòng nào = PDF 'scan'."""
     return build_pdf([('text', line) for line in lines])
 
 
 def docx_bytes(*paragraphs: str, header: str = '') -> bytes:
-    """DOCX tối giản đúng cấu trúc Office Open XML (giữ nguyên tiếng Việt có dấu)."""
     ns = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"'
 
     def body(items):
@@ -214,8 +205,6 @@ def docx_bytes(*paragraphs: str, header: str = '') -> bytes:
 
 @pytest.fixture
 def cv_upload():
-    """Factory file CV để gửi multipart. Mỗi file có nội dung khác nhau (không bị coi là trùng)."""
-
     def factory(kind='pdf', name=None, text='Kinh nghiem 2 nam Python, Django, PostgreSQL. Email: a@test.com'):
         unique = f'{text} (ma {next(_seq)})'
         if kind == 'pdf':

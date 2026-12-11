@@ -20,7 +20,7 @@ class CVAdmin(admin.ModelAdmin):
     actions = ['reparse']
 
     def get_queryset(self, request):
-        return CV.all_objects.select_related('candidate__user')  # admin thấy cả CV đã xóa mềm
+        return CV.all_objects.select_related('candidate__user')
 
     @admin.action(description='Bóc tách lại các CV đã chọn')
     def reparse(self, request, queryset):

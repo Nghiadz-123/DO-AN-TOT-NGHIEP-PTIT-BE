@@ -11,7 +11,6 @@ class JobStatus(models.TextChoices):
     PUBLISHED = 'published', 'Đang tuyển'
     PAUSED = 'paused', 'Tạm dừng'
     CLOSED = 'closed', 'Đã đóng'
-    # Suy ra khi tin đang tuyển nhưng đã qua hạn nộp (xem jobs/workflow.py), không cần cron
     EXPIRED = 'expired', 'Hết hạn'
 
 
@@ -56,7 +55,6 @@ class Job(UUIDModel, TimeStampedModel, SoftDeleteModel):
     published_at = models.DateTimeField('đăng lúc', null=True, blank=True)
     closed_at = models.DateTimeField('đóng lúc', null=True, blank=True)
     view_count = models.PositiveIntegerField('lượt xem', default=0)
-    # Denormalized để hiển thị nhanh; cập nhật trong applications.services.submit_application
     application_count = models.PositiveIntegerField('số hồ sơ', default=0)
     skills = models.ManyToManyField('catalog.Skill', through='JobSkill', related_name='jobs', verbose_name='kỹ năng')
 
@@ -95,8 +93,6 @@ class Job(UUIDModel, TimeStampedModel, SoftDeleteModel):
 
 
 class JobSkill(models.Model):
-    """Kỹ năng job yêu cầu: bắt buộc hay nice-to-have, trọng số dùng khi chấm điểm matching (giai đoạn AI)."""
-
     job = models.ForeignKey(Job, on_delete=models.CASCADE, related_name='job_skills')
     skill = models.ForeignKey('catalog.Skill', on_delete=models.CASCADE, related_name='job_skills')
     is_required = models.BooleanField('bắt buộc', default=True)

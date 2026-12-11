@@ -24,7 +24,6 @@ def url(application, action=None):
     return f'{APPS}{application.id}/' + (f'{action}/' if action else '')
 
 
-# ---------------------------------------------------------------- danh sách & chi tiết
 def test_list_is_scoped_to_company(employer_client, make_job, make_application, other_recruiter):
     own = make_application(make_job())
     other_job = make_job(company=other_recruiter.company, created_by=other_recruiter.user)
@@ -63,7 +62,7 @@ def test_list_ordering_by_applied_at(employer_client, make_job, make_application
     def ids(query):
         return [a['id'] for a in employer_client.get(APPS + query).data['results']]
 
-    assert ids('') == [str(second.id), str(first.id)]  # mặc định: mới nộp nhất
+    assert ids('') == [str(second.id), str(first.id)]
     assert ids('?ordering=applied_at') == [str(first.id), str(second.id)]
     assert ids('?ordering=-applied_at') == [str(second.id), str(first.id)]
 
@@ -94,7 +93,6 @@ def test_detail_includes_history_cover_letter_and_cv_url(employer_client, make_j
     assert {'summary', 'cover_letter', 'rejection_reason'} <= set(res.data['candidate']) | set(res.data)
 
 
-# ---------------------------------------------------------------- pipeline
 def test_move_through_pipeline_records_history(employer_client, make_job, make_application, recruiter):
     application = make_application(make_job())
 
@@ -160,7 +158,6 @@ def test_closed_job_applications_can_still_be_processed(employer_client, make_jo
     assert employer_client.post(url(application, 'status'), {'status': 'screening'}, format='json').status_code == 200
 
 
-# ---------------------------------------------------------------- đánh giá & CV
 def test_rate_application(employer_client, make_job, make_application):
     application = make_application(make_job())
 
@@ -192,9 +189,7 @@ def test_cv_file_missing_returns_404(employer_client, make_job, make_application
     assert res.status_code == 404
 
 
-# ---------------------------------------------------------------- xuất Excel
 def read_export(response):
-    """(sheet, các dòng dữ liệu dạng {tên cột: giá trị}) của file Excel trả về."""
     sheet = load_workbook(io.BytesIO(response.content)).active
     header = [cell.value for cell in sheet[HEADER_ROW]]
     rows = [dict(zip(header, values)) for values in sheet.iter_rows(min_row=HEADER_ROW + 1, values_only=True)]
@@ -216,7 +211,7 @@ def test_export_excel_file(employer_client, make_job, make_application, recruite
     CandidateProfile.objects.filter(pk=an.candidate_id).update(
         location=Location.objects.get(name='Hà Nội'), current_level='staff'
     )
-    Application.objects.filter(pk=an.pk).update(created_at=cuc.created_at - timedelta(days=1))  # An nộp trước
+    Application.objects.filter(pk=an.pk).update(created_at=cuc.created_at - timedelta(days=1))
     an.refresh_from_db()
 
     res = employer_client.get(EXPORT)
@@ -266,7 +261,6 @@ def test_export_uses_list_filters_and_ordering(employer_client, make_job, make_a
     assert sheet['A2'].value == ('Công ty: ACME · Tin tuyển dụng: Backend (Python/Django) · '
                                  'Trạng thái: Mới ứng tuyển, Đang sàng lọc · Từ khóa: cúc')
     assert sheet['A3'].value.startswith('Tổng số: 1 hồ sơ')
-    # Ký tự không hợp lệ trong tên file ("/") được thay bằng khoảng trắng
     assert export_filename(res) == f'Danh sách ứng viên - Backend (Python Django) - {timezone.localdate():%d-%m-%Y}.xlsx'
 
 
@@ -274,12 +268,12 @@ def test_export_has_every_company_application_without_pagination(
     employer_client, make_job, make_application, other_recruiter, django_assert_max_num_queries
 ):
     job = make_job()
-    for i in range(21):  # nhiều hơn page_size mặc định (20) của API danh sách
+    for i in range(21):
         make_application(job, full_name=f'Ứng viên {i}')
     other_job = make_job(company=other_recruiter.company, created_by=other_recruiter.user)
     make_application(other_job, full_name='Ứng viên công ty khác')
 
-    with django_assert_max_num_queries(3):  # không truy vấn thêm theo từng hồ sơ
+    with django_assert_max_num_queries(3):
         res = employer_client.get(EXPORT)
 
     sheet, rows = read_export(res)
@@ -298,8 +292,8 @@ def test_export_writes_candidate_input_as_plain_text(employer_client, make_job, 
     assert res.status_code == 200
     sheet, rows = read_export(res)
     name = sheet.cell(row=HEADER_ROW + 1, column=HEADERS.index('Họ và tên') + 1)
-    assert (name.value, name.data_type) == (formula, 's')  # văn bản, không phải công thức
-    assert rows[0]['Tiêu đề hồ sơ'] == 'DevOps'  # bỏ ký tự điều khiển file .xlsx không chấp nhận
+    assert (name.value, name.data_type) == (formula, 's')
+    assert rows[0]['Tiêu đề hồ sơ'] == 'DevOps'
 
 
 def test_export_validates_filters_and_requires_employer(employer_client, candidate_client):
@@ -311,7 +305,6 @@ def test_export_validates_filters_and_requires_employer(employer_client, candida
 
 
 def test_export_accepts_file_accept_header(employer_client):
-    """Swagger UI gửi Accept là kiểu file: vẫn trả file (không 406), lỗi vẫn là JSON."""
     xlsx = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
 
     assert employer_client.get(EXPORT, HTTP_ACCEPT=xlsx).status_code == 200
@@ -319,7 +312,6 @@ def test_export_accepts_file_accept_header(employer_client):
     assert (error.status_code, error['Content-Type']) == (400, 'application/json')
 
 
-# ---------------------------------------------------------------- dashboard
 def test_dashboard(employer_client, make_job, make_application):
     job = make_job()
     make_job(publish=False)
@@ -336,7 +328,6 @@ def test_dashboard(employer_client, make_job, make_application):
     assert len(res.data['recent_applications']) == 3
 
 
-# ---------------------------------------------------------------- service nộp hồ sơ (API ứng viên dùng ở giai đoạn sau)
 def test_submit_application_rules(make_job, make_candidate):
     job = make_job()
     profile, cv = make_candidate()

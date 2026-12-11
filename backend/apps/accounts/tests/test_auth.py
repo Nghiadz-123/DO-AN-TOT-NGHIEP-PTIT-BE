@@ -14,7 +14,7 @@ def login(api_client, email='owner@acme.test', password=PASSWORD):
 
 
 def test_login_returns_tokens_and_employer_profile(api_client, recruiter):
-    res = login(api_client, email='OWNER@Acme.test')  # email không phân biệt hoa thường
+    res = login(api_client, email='OWNER@Acme.test')
 
     assert res.status_code == 200
     assert {'access', 'refresh', 'user'} <= res.data.keys()
@@ -109,7 +109,6 @@ def test_change_password_revokes_old_sessions(api_client, recruiter):
 
     assert res.status_code == 200
     assert {'access', 'refresh'} <= res.data.keys()
-    # refresh token cũ bị thu hồi, mật khẩu mới dùng được
     assert api_client.post('/api/v1/auth/token/refresh/', {'refresh': tokens['refresh']}, format='json').status_code == 401
     api_client.credentials()
     assert login(api_client, password='Mat-khau-moi-2026').status_code == 200
@@ -134,7 +133,6 @@ def test_change_password_validates_strength(employer_client):
     assert res.status_code == 400
 
 
-# ------------------------------------------------------------------------------------------ SSO vào Django Admin
 SSO_ADMIN = '/api/v1/auth/sso-admin/'
 
 

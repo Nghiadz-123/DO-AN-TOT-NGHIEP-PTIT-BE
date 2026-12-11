@@ -1,9 +1,3 @@
-"""Kiểm tra và chuẩn hóa JSON do LLM trả về trước khi lưu / trả cho frontend.
-
-Model đôi khi trả thiếu trường, sai kiểu ("18" thay vì 18) hoặc vượt thang điểm: các hàm ở đây sửa những lỗi
-nhỏ đó (ép kiểu, kẹp trong thang điểm, bỏ phần tử rỗng) thay vì từ chối cả kết quả. Chỉ ném AIInvalidOutputError
-khi thiếu phần cốt lõi (vd. không có điểm nào).
-"""
 import json
 import re
 
@@ -15,7 +9,6 @@ _FENCE = re.compile(r'```(?:json)?\s*(.*?)```', re.S)
 
 
 def parse_json(text: str | None) -> dict:
-    """Parse JSON kể cả khi model bọc trong ```json ... ``` hoặc thêm chữ trước / sau (như TestAI)."""
     text = (text or '').strip()
     match = _FENCE.search(text)
     if match:
@@ -29,13 +22,7 @@ def parse_json(text: str | None) -> dict:
     return data
 
 
-# ------------------------------------------------------------------------------------------ chấm điểm CV
 def normalize_score(data: dict) -> dict:
-    """{"total", "breakdown": {tiêu chí: điểm}, "strengths", "weaknesses"}.
-
-    Tổng điểm được cộng lại từ breakdown (đã kẹp trong điểm tối đa của từng tiêu chí) để luôn khớp với phần
-    chi tiết hiển thị, không dùng `total` model tự cộng.
-    """
     raw = data.get('breakdown') if isinstance(data.get('breakdown'), dict) else {}
     breakdown = {key: _int(raw.get(key), 0, maximum) for key, (_, maximum, _) in SCORE_CRITERIA.items()}
     if all(value is None for value in breakdown.values()):
@@ -49,9 +36,7 @@ def normalize_score(data: dict) -> dict:
     }
 
 
-# ------------------------------------------------------------------------------------------ hồ sơ cấu trúc CV
 def normalize_cv_profile(data: dict) -> dict:
-    """Theo prompts.cv_analysis.CV_SCHEMA."""
     return {
         'full_name': _str(data.get('full_name'), 150),
         'email': _str(data.get('email'), 254) or None,
@@ -78,10 +63,7 @@ def normalize_cv_profile(data: dict) -> dict:
     }
 
 
-# ------------------------------------------------------------------------------------------ gợi ý sửa CV
 def normalize_suggestions(data: dict, *, valid_refs: set[int]) -> dict:
-    """{"suggestions": [...], "missing_keywords": [...]}; `jd_refs` chỉ giữ số thứ tự JD có trong prompt.
-    Gợi ý được xếp theo mức ưu tiên (giữ thứ tự của model trong cùng mức)."""
     items = []
     for item in _dict_list(data.get('suggestions'), 15):
         suggestion = _str(item.get('suggestion'), 2000, multiline=True)
@@ -103,7 +85,6 @@ def normalize_suggestions(data: dict, *, valid_refs: set[int]) -> dict:
     return {'suggestions': items, 'missing_keywords': _str_list(data.get('missing_keywords'), limit=20, max_length=100)}
 
 
-# ------------------------------------------------------------------------------------------ đánh giá CV - việc làm
 def normalize_match(data: dict) -> dict:
     score = _int(data.get('score'), 0, 100)
     if score is None:
@@ -116,9 +97,7 @@ def normalize_match(data: dict) -> dict:
     }
 
 
-# ------------------------------------------------------------------------------------------ helpers
 def _str(value, max_length: int = 500, *, multiline: bool = False) -> str:
-    """Chuỗi đã gộp khoảng trắng; multiline=True giữ xuống dòng (đoạn mô tả, ví dụ trước / sau khi sửa)."""
     if value is None or isinstance(value, (dict, list)):
         return ''
     lines = (' '.join(line.split()) for line in str(value).splitlines()) if multiline else [' '.join(str(value).split())]
@@ -130,7 +109,7 @@ def _number(value, low: float, high: float) -> float | None:
         number = float(value)
     except (TypeError, ValueError):
         return None
-    if number != number:  # NaN
+    if number != number:
         return None
     return min(max(number, low), high)
 
@@ -169,7 +148,6 @@ def _dict_list(value, limit: int) -> list[dict]:
 
 
 def _fields(item: dict, lengths: dict) -> dict:
-    """Lấy các trường chuỗi của một phần tử (kinh nghiệm, học vấn...); trường 'description' giữ xuống dòng."""
     return {
         key: _str(item.get(key), length, multiline=key == 'description') or None for key, length in lengths.items()
     }

@@ -1,9 +1,3 @@
-"""Chuẩn hóa response lỗi để frontend xử lý thống nhất.
-
-Mọi lỗi API có dạng:
-    {"detail": "<thông điệp chính>", "code": "<mã lỗi>", "errors": {...}}
-`errors` chỉ có ở lỗi validate (400), là map field -> danh sách thông điệp.
-"""
 from django.core.exceptions import PermissionDenied as DjangoPermissionDenied
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.http import Http404, JsonResponse
@@ -14,8 +8,6 @@ from rest_framework.views import exception_handler
 
 
 class BusinessError(exceptions.APIException):
-    """Vi phạm quy tắc nghiệp vụ (vd. chuyển trạng thái không hợp lệ, xóa tin đã có hồ sơ)."""
-
     status_code = status.HTTP_400_BAD_REQUEST
     default_detail = 'Thao tác không hợp lệ.'
     default_code = 'business_error'
@@ -27,7 +19,6 @@ class BusinessError(exceptions.APIException):
 
 
 def custom_exception_handler(exc, context):
-    # Service ném lỗi của Django (không phụ thuộc DRF) -> đổi sang lỗi tương ứng của DRF
     if isinstance(exc, DjangoValidationError):
         exc = exceptions.ValidationError(as_serializer_error(exc))
     elif isinstance(exc, Http404):
@@ -37,7 +28,7 @@ def custom_exception_handler(exc, context):
 
     response = exception_handler(exc, context)
     if response is None:
-        return None  # lỗi 500: để Django ghi log
+        return None
 
     if isinstance(exc, exceptions.ValidationError):
         errors = response.data if isinstance(response.data, dict) else {'non_field_errors': response.data}

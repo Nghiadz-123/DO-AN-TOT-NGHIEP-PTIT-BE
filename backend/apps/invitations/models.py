@@ -1,9 +1,3 @@
-"""Thư mời ứng tuyển: nhà tuyển dụng mời một ứng viên nộp hồ sơ vào một tin đang tuyển của công ty.
-
-Ứng viên đọc thư ở trang Thư mời, rồi nộp hồ sơ theo luồng ứng tuyển thường (app applications) hoặc từ chối.
-Nộp hồ sơ vào tin được mời thì thư tự chuyển sang "đã ứng tuyển" (receivers.py nghe applications.signals).
-Mỗi ứng viên nhận tối đa một thư cho mỗi tin; thư chưa được phản hồi thì nhà tuyển dụng thu hồi (xóa) được.
-"""
 from django.conf import settings
 from django.db import models
 
@@ -17,8 +11,6 @@ class InvitationStatus(models.TextChoices):
 
 
 class Invitation(UUIDModel, TimeStampedModel):
-    """created_at = thời điểm gửi thư."""
-
     job = models.ForeignKey('jobs.Job', on_delete=models.CASCADE, related_name='+', verbose_name='tin tuyển dụng')
     candidate = models.ForeignKey(
         'candidates.CandidateProfile', on_delete=models.CASCADE, related_name='+', verbose_name='ứng viên'

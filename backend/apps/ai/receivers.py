@@ -1,4 +1,3 @@
-"""Nghe domain event của app cvs và jobs (đăng ký trong AiConfig.ready)."""
 import logging
 
 from apps.jobs import selectors as job_selectors
@@ -11,7 +10,6 @@ logger = logging.getLogger(__name__)
 
 
 def on_cv_deleted(sender, cv, **kwargs):
-    # Chạy sau commit: lỗi ở đây không làm hỏng thao tác xóa CV của ứng viên
     try:
         cv_analysis.delete_cv_data(cv)
     except Exception:
@@ -19,12 +17,6 @@ def on_cv_deleted(sender, cv, **kwargs):
 
 
 def on_job_changed(sender, job, **kwargs):
-    """Tin được đăng / sửa: embedding ngay để ứng viên đầu tiên dùng gợi ý việc làm không phải chờ.
-
-    Chỉ embedding tin đang tuyển (gợi ý chỉ dùng các tin này). Tin sửa mà nội dung embedding không đổi thì không gọi
-    API (indexer so mã băm). Chạy sau commit nên lỗi (Gemini quá tải, hết quota, chưa có key) không làm hỏng việc đăng
-    tin: chỉ ghi log, tin sẽ được embedding bù ở lần ứng viên gọi gợi ý đầu tiên.
-    """
     try:
         indexer.sync_jobs(job_selectors.public_jobs().filter(pk=job.pk))
     except AINotConfiguredError:

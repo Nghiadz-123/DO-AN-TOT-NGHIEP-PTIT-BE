@@ -21,7 +21,6 @@ def test_industries_are_public_and_cover_many_sectors(api_client):
     names = {i['name'] for i in res.data}
     assert {'Công nghệ thông tin', 'Kinh doanh - Bán hàng', 'Kế toán - Kiểm toán', 'Y tế - Dược phẩm',
             'Cơ khí - Chế tạo', 'Lao động phổ thông'} <= names
-    # CNTT là một ngành ngang hàng, không còn ngành con riêng
     assert not {'Phát triển phần mềm', 'Trí tuệ nhân tạo & Dữ liệu'} & names
 
 
@@ -30,7 +29,7 @@ def test_skills_cover_non_it_sectors(api_client):
         return [s['name'] for s in api_client.get('/api/v1/catalog/skills/', {'search': text}).data]
 
     assert 'Kế toán tổng hợp' in search('kế toán')
-    assert search('CSKH') == ['Chăm sóc khách hàng']  # tìm theo tên gọi khác
+    assert search('CSKH') == ['Chăm sóc khách hàng']
 
 
 def test_skill_search_matches_name_and_alias(api_client):
@@ -59,4 +58,4 @@ def test_resolve_skills_by_slug_alias_or_creates_unverified():
     assert postgres.name == 'PostgreSQL'
     assert new.name == 'Kỹ năng hiếm' and not new.is_verified
     assert blank is None
-    assert resolve_skills(['kỹ năng hiếm'])[0] == new  # lần sau dùng lại, không tạo trùng
+    assert resolve_skills(['kỹ năng hiếm'])[0] == new

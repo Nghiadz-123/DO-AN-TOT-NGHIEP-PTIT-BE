@@ -1,9 +1,3 @@
-"""API nhà tuyển dụng chủ động tìm ứng viên.
-
-- TalentPoolView            mọi ứng viên công khai CV (không cần chọn tin)
-- SuggestedCandidatesView   ứng viên phù hợp với một tin của công ty, có điểm 0-100
-- TalentCVFileView          xem / tải CV mặc định của một ứng viên công ty được xem
-"""
 from drf_spectacular.utils import extend_schema
 from rest_framework import generics
 from rest_framework.exceptions import NotFound
@@ -20,12 +14,9 @@ TAG = ['Employer - Tìm ứng viên']
 
 
 class TalentPoolView(EmployerAccessMixin, generics.GenericAPIView):
-    """Mọi ứng viên bật công khai CV (không cần chọn tin tuyển dụng), kèm CV chính và thư mời gần nhất của công ty."""
-
     serializer_class = TalentProfileSerializer
-    filter_backends = []  # lọc bằng query riêng (TalentPoolQuerySerializer), không dùng django-filter / ordering
+    filter_backends = []
 
-    # GET /api/v1/employer/talents/?q=&location_id=&level=&page=
     @extend_schema(tags=TAG, summary='Tìm ứng viên: ứng viên công khai CV (CV cập nhật gần nhất trước)',
                    parameters=[TalentPoolQuerySerializer], responses=TalentProfileSerializer(many=True))
     def get(self, request):
@@ -34,7 +25,6 @@ class TalentPoolView(EmployerAccessMixin, generics.GenericAPIView):
             search=query['q'].strip(), location_id=query.get('location_id'), level=query.get('level', '')
         )
         page = self.paginate_queryset(candidates)
-        # Thư mời chỉ tra cho các ứng viên của trang hiện tại
         invitations = invitation_selectors.invitation_map(self.company, (c.pk for c in page))
         profiles = [
             selectors.TalentProfile(candidate=c, cv=c.default_cvs[0], invitation=invitations.get(c.pk)) for c in page
@@ -43,12 +33,9 @@ class TalentPoolView(EmployerAccessMixin, generics.GenericAPIView):
 
 
 class SuggestedCandidatesView(EmployerAccessMixin, generics.GenericAPIView):
-    """Ứng viên có CV phù hợp với một tin của công ty: công khai CV hoặc đã ứng tuyển vào công ty."""
-
     serializer_class = TalentMatchSerializer
-    filter_backends = []  # kết quả là danh sách đã chấm điểm (không phải queryset)
+    filter_backends = []
 
-    # GET /api/v1/employer/jobs/{job_id}/suggested-candidates/?q=&min_score=&hide_applied=&page=
     @extend_schema(tags=TAG, summary='Ứng viên phù hợp với tin tuyển dụng (điểm 0-100, kỹ năng đáp ứng / còn thiếu, lý do)',
                    parameters=[TalentQuerySerializer], responses=TalentMatchSerializer(many=True))
     def get(self, request, job_id):
@@ -61,7 +48,6 @@ class SuggestedCandidatesView(EmployerAccessMixin, generics.GenericAPIView):
             hide_applied=query['hide_applied'],
         )
         page = self.paginate_queryset(matches)
-        # Thư mời của chính tin này, chỉ tra cho các ứng viên của trang hiện tại
         invitations = invitation_selectors.invitation_map(self.company, (m.candidate.pk for m in page), job=job)
         for match in page:
             match.invitation = invitations.get(match.candidate.pk)
@@ -69,9 +55,6 @@ class SuggestedCandidatesView(EmployerAccessMixin, generics.GenericAPIView):
 
 
 class TalentCVFileView(EmployerAccessMixin, APIView):
-    """CV mặc định của một ứng viên mà công ty được xem (công khai CV hoặc đã ứng tuyển vào công ty)."""
-
-    # GET /api/v1/employer/talents/{candidate_id}/cv/?download=1
     @extend_schema(tags=TAG, summary='Xem / tải CV mặc định của ứng viên', parameters=[DOWNLOAD_PARAMETER],
                    responses=FILE_RESPONSE)
     def get(self, request, candidate_id):

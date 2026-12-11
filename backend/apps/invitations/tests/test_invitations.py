@@ -63,12 +63,10 @@ def test_only_discoverable_candidates_can_be_invited(employer_client, job, make_
     res = invite(employer_client, private, job)
     assert res.status_code == 404 and res.data['code'] == 'candidate_not_found'
 
-    # Ứng viên không công khai CV nhưng đã ứng tuyển vào công ty thì mời được cho tin khác
     applicant, cv = make_talent('ban hang', is_public=False)
     application_services.submit_application(candidate=applicant, job=make_job(title='Thủ kho'), cv=cv)
     assert invite(employer_client, applicant, job).status_code == 201
 
-    # Công ty khác không thấy ứng viên chỉ ứng tuyển vào ACME
     other_job = make_job(company=other_recruiter.company, created_by=other_recruiter.user)
     assert invite(client_for(other_recruiter.user), applicant, other_job).status_code == 404
 
@@ -110,7 +108,6 @@ def test_candidate_declines_invitation(employer_client, job, talent):
     again = candidate.post(f'{CANDIDATE_URL}{invitation_id}/decline/')
     assert again.status_code == 409 and again.data['code'] == 'invalid_invitation_action'
     assert employer_client.get(f'{EMPLOYER_URL}?status=declined').data['count'] == 1
-    # Thư đã được phản hồi thì không thu hồi được
     assert employer_client.delete(f'{EMPLOYER_URL}{invitation_id}/').status_code == 409
 
 
@@ -140,7 +137,7 @@ def test_declined_invitation_becomes_accepted_when_candidate_applies_later(recru
     assert services.mark_applied(application) == 1
     invitation.refresh_from_db()
     assert invitation.status == 'accepted' and invitation.application_id == application.id
-    assert services.mark_applied(application) == 0  # gọi lại không đổi gì
+    assert services.mark_applied(application) == 0
 
 
 def test_any_recruiter_of_company_withdraws_pending_invitation(employer_client, member, job, talent):
@@ -151,7 +148,7 @@ def test_any_recruiter_of_company_withdraws_pending_invitation(employer_client, 
     assert member_client.delete(f'{EMPLOYER_URL}{invitation_id}/').status_code == 204
     assert not Invitation.objects.exists()
     assert client_for(talent.user).get(f'{CANDIDATE_URL}summary/').data == {'unread': 0}
-    assert invite(employer_client, talent, job).status_code == 201  # thu hồi rồi thì mời lại được
+    assert invite(employer_client, talent, job).status_code == 201
 
 
 def test_invitations_are_private(employer_client, job, talent, other_recruiter, candidate_client):
@@ -160,7 +157,6 @@ def test_invitations_are_private(employer_client, job, talent, other_recruiter, 
     other = client_for(other_recruiter.user)
     assert other.get(EMPLOYER_URL).data['count'] == 0
     assert other.delete(f'{EMPLOYER_URL}{invitation_id}/').status_code == 404
-    # Ứng viên khác không xem được thư; mỗi vai trò chỉ dùng API của mình
     assert candidate_client.get(f'{CANDIDATE_URL}{invitation_id}/').status_code == 404
     assert candidate_client.post(f'{CANDIDATE_URL}{invitation_id}/decline/').status_code == 404
     assert candidate_client.get(EMPLOYER_URL).status_code == 403
@@ -177,7 +173,7 @@ def test_employer_filters_sent_invitations(employer_client, recruiter, job, make
     def names(query=''):
         return [item['candidate']['full_name'] for item in employer_client.get(EMPLOYER_URL + query).data['results']]
 
-    assert names() == ['Trần Bình', 'Nguyễn Văn An']  # mới gửi trước
+    assert names() == ['Trần Bình', 'Nguyễn Văn An']
     assert names(f'?job_id={job.id}') == ['Nguyễn Văn An']
     assert names('?status=declined') == ['Trần Bình']
     assert names('?q=bình') == ['Trần Bình']
