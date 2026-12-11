@@ -1,3 +1,15 @@
+"""Xuất danh sách hồ sơ ứng tuyển ra file Excel (.xlsx) cho nhà tuyển dụng.
+
+`build_applications_xlsx` nhận queryset đã lọc / sắp xếp ở view (cùng bộ lọc với API danh sách) và chỉ đọc các quan hệ
+đã select_related trong `selectors.employer_applications` (job, cv, candidate__user, candidate__location): cả file chỉ
+tốn một truy vấn, không phân trang.
+
+Dữ liệu do ứng viên tự nhập được ghi an toàn khi mở bằng Excel: chuỗi luôn ở dạng văn bản (tên kiểu "=HYPERLINK(...)"
+không thành công thức) và bỏ các ký tự điều khiển mà file .xlsx không chấp nhận.
+
+Cột cuối "Xem CV" là link mở thẳng file CV của ứng viên đó (PDF hiện ngay trên trình duyệt), không cần đăng nhập, dùng
+được trong settings.CV_LINK_MAX_AGE_DAYS ngày (xem cv_links.py).
+"""
 import re
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
@@ -10,6 +22,7 @@ from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
 from openpyxl.styles import Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 
+from . import cv_links
 from .models import Application, ApplicationStatus
 
 XLSX_CONTENT_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
@@ -20,6 +33,7 @@ DATETIME_FORMAT = 'dd/mm/yyyy hh:mm'
 _BRAND = '0369A1'
 _SIDE = Side(style='thin', color='CBD5E1')
 _BORDER = Border(left=_SIDE, right=_SIDE, top=_SIDE, bottom=_SIDE)
+_LINK_FONT = Font(color='0563C1', underline='single')  # màu link mặc định của Excel
 _FILENAME_UNSAFE = re.compile(r'[\\/:*?"<>|\x00-\x1f]+')
 
 
@@ -51,14 +65,21 @@ COLUMNS = (
     Column('CV đã nộp', 28, lambda a: a.cv.title),
     Column('Lý do từ chối', 40, lambda a: a.rejection_reason),
 )
-HEADERS = ('STT', *(c.header for c in COLUMNS))
-WIDTHS = (6, *(c.width for c in COLUMNS))
+CV_LINK_TEXT = 'Xem CV'  # tên cột cuối và chữ trong ô link
+HEADERS = ('STT', *(c.header for c in COLUMNS), CV_LINK_TEXT)
+WIDTHS = (6, *(c.width for c in COLUMNS), 12)
 
 
 def build_applications_xlsx(
-    applications: QuerySet, *, company_name: str, job_title: str = '', statuses: Iterable[str] = (),
-    keyword: str = '',
+    applications: QuerySet, *, absolute_url: Callable[[str], str], company_name: str, job_title: str = '',
+    statuses: Iterable[str] = (), keyword: str = '',
 ) -> tuple[bytes, str]:
+    """File Excel danh sách hồ sơ, trả về (nội dung file, tên file gợi ý).
+
+    `absolute_url`: thêm tên miền của API vào đường dẫn (request.build_absolute_uri), để link "Xem CV" mở được từ Excel.
+    `job_title`, `statuses`, `keyword`: bộ lọc đang áp dụng, ghi ở đầu sheet để người nhận file biết file gồm những
+    hồ sơ nào. Thứ tự dòng giữ nguyên thứ tự của `applications`.
+    """
     exported_at = timezone.localtime()
     workbook = Workbook()
     workbook.properties.title = 'Danh sách ứng viên'
@@ -83,8 +104,13 @@ def build_applications_xlsx(
         _write(sheet, row, 1, count).border = _BORDER
         for col, column in enumerate(COLUMNS, start=2):
             _write(sheet, row, col, column.value(application), number_format=column.number_format).border = _BORDER
+        link = _write(sheet, row, len(HEADERS), CV_LINK_TEXT)
+        link.hyperlink = absolute_url(cv_links.path(application))
+        link.font = _LINK_FONT
+        link.border = _BORDER
 
-    summary = f'Tổng số: {count} hồ sơ · Xuất lúc: {exported_at:%d/%m/%Y %H:%M}'
+    summary = (f'Tổng số: {count} hồ sơ · Xuất lúc: {exported_at:%d/%m/%Y %H:%M} · '
+               f'Link "{CV_LINK_TEXT}" mở được đến {exported_at + cv_links.max_age():%d/%m/%Y %H:%M}')
     _write(sheet, 3, 1, summary).font = Font(italic=True, color='475569')
 
     last_column = get_column_letter(len(HEADERS))
@@ -125,5 +151,9 @@ def _filter_summary(company_name, job_title, statuses, keyword) -> str:
 
 
 def _filename(subject: str, exported_at) -> str:
+    """'Danh sách ứng viên - <tin hoặc công ty> - 04-12-2026 09h30.xlsx'. Có giờ xuất để mỗi lần xuất một tên khác:
+    Excel không mở được hai file trùng tên cùng lúc, file cũ đang mở thì file mới không mở được. Bỏ ký tự không dùng
+    được trong tên file Windows / macOS (vd. tin "Backend (Python/Django)")."""
     subject = ' '.join(_FILENAME_UNSAFE.sub(' ', subject).split())[:80].strip()
-    return ' - '.join(part for part in ('Danh sách ứng viên', subject, f'{exported_at:%d-%m-%Y}') if part) + '.xlsx'
+    stamp = f'{exported_at:%d-%m-%Y %Hh%M}'
+    return ' - '.join(part for part in ('Danh sách ứng viên', subject, stamp) if part) + '.xlsx'

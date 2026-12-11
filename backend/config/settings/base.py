@@ -180,6 +180,8 @@ EMPLOYER_REQUIRE_VERIFIED_COMPANY = env.bool('EMPLOYER_REQUIRE_VERIFIED_COMPANY'
 COMPANY_LOGO_MAX_SIZE = 2 * 1024 * 1024
 CV_MAX_SIZE = 5 * 1024 * 1024
 CANDIDATE_MAX_CVS = env.int('CANDIDATE_MAX_CVS', default=10)
+# Số ngày link "Xem CV" trong file Excel danh sách ứng viên còn mở được (không cần đăng nhập); hết hạn thì xuất lại file
+CV_LINK_MAX_AGE_DAYS = env.int('CV_LINK_MAX_AGE_DAYS', default=7)
 
 LLM_PROVIDER = env('LLM_PROVIDER', default='gemini')
 GEMINI_API_KEY = env('GEMINI_API_KEY', default='')

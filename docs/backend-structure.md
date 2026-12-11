@@ -182,6 +182,12 @@ Nhà tuyển dụng gửi thư mời ứng viên nộp hồ sơ vào một tin �
 - `exports.py`: xuất danh sách hồ sơ ra file Excel bằng `openpyxl` (`GET employer/applications/export/`): cùng bộ lọc
   và thứ tự với API danh sách, gồm mọi hồ sơ khớp (không phân trang), một truy vấn cho cả file. Chuỗi luôn ghi dạng
   văn bản để tên / tiêu đề hồ sơ do ứng viên nhập kiểu `=HYPERLINK(...)` không thành công thức khi mở bằng Excel.
+  Cột cuối "Xem CV" là link mở thẳng file CV (PDF hiện ngay trên trình duyệt), không cần đăng nhập. Tên file có giờ
+  xuất để mỗi lần xuất một tên (Excel không mở được hai file trùng tên cùng lúc).
+- `cv_links.py`: token có chữ ký (`django.core.signing`, hết hạn sau `CV_LINK_MAX_AGE_DAYS` ngày) cho link "Xem CV"
+  trong file Excel, trỏ tới API công khai `GET cv-links/<token>/` trả file CV. Không trỏ tới
+  `/recruiter/applicants/<id>` vì frontend giữ đăng nhập theo từng tab, link bấm từ Excel luôn mở tab mới chưa đăng
+  nhập. Ai có file Excel đều mở được CV cho đến khi link hết hạn.
 
 ### `ai/` — AI / LLM
 

@@ -1,12 +1,17 @@
 import io
+import re
+import time
 from datetime import datetime, timedelta
-from urllib.parse import unquote
+from types import SimpleNamespace
+from urllib.parse import unquote, urlsplit
 
 import pytest
+from django.core import signing
 from django.utils import timezone
 from openpyxl import load_workbook
+from openpyxl.utils import get_column_letter
 
-from apps.applications import services, signals
+from apps.applications import cv_links, services, signals
 from apps.applications.exports import DATETIME_FORMAT, HEADER_ROW, HEADERS
 from apps.applications.models import Application, ApplicationStatusHistory
 from apps.candidates.models import CandidateProfile
@@ -218,11 +223,13 @@ def test_export_excel_file(employer_client, make_job, make_application, recruite
 
     assert res.status_code == 200
     assert res['Content-Type'] == 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-    assert export_filename(res) == f'Danh sách ứng viên - ACME - {timezone.localdate():%d-%m-%Y}.xlsx'
+    assert re.fullmatch(rf'Danh sách ứng viên - ACME - {timezone.localdate():%d-%m-%Y} \d{{2}}h\d{{2}}\.xlsx',
+                        export_filename(res))  # có giờ xuất: mỗi lần xuất một tên, Excel mở được cả file mới lẫn cũ
     sheet, rows = read_export(res)
     assert sheet['A1'].value == 'DANH SÁCH ỨNG VIÊN'
     assert sheet['A2'].value == 'Công ty: ACME · Tin tuyển dụng: Tất cả · Trạng thái: Tất cả'
     assert sheet['A3'].value.startswith('Tổng số: 2 hồ sơ · Xuất lúc: ')
+    assert ' · Link "Xem CV" mở được đến ' in sheet['A3'].value
     assert [cell.value for cell in sheet[HEADER_ROW]] == list(HEADERS)
 
     by_name = {row['Họ và tên']: row for row in rows}
@@ -234,10 +241,77 @@ def test_export_excel_file(employer_client, make_job, make_application, recruite
         'Số điện thoại': '0912345678', 'Vị trí ứng tuyển': 'Python Developer', 'Trạng thái': 'Mới ứng tuyển',
         'Đánh giá (sao)': 4, 'Tiêu đề hồ sơ': 'Backend Developer', 'Kinh nghiệm (năm)': 2,
         'Cấp bậc hiện tại': 'Nhân viên', 'Tỉnh/thành phố': 'Hà Nội', 'CV đã nộp': 'CV', 'Lý do từ chối': None,
+        'Xem CV': 'Xem CV',
     }
     assert (by_name['Lê Thị Cúc']['Trạng thái'], by_name['Lê Thị Cúc']['Lý do từ chối']) == ('Từ chối', 'Thiếu kinh nghiệm')
     date_cell = sheet.cell(row=HEADER_ROW + 1, column=HEADERS.index('Ngày nộp') + 1)
     assert date_cell.number_format == DATETIME_FORMAT
+    # Cột cuối "Xem CV": link mở thẳng file CV (không cần đăng nhập), dòng 2 là hồ sơ của An
+    assert HEADERS[-1] == 'Xem CV'
+    cv_link = sheet.cell(row=HEADER_ROW + 2, column=len(HEADERS))
+    assert cv_link.hyperlink.target.startswith('http://testserver/api/v1/cv-links/')
+    assert cv_link.font.underline == 'single'
+
+
+CV_LINKS = '/api/v1/cv-links/'
+
+
+def cv_link_paths(response):
+    """Đường dẫn của các link "Xem CV" trong file Excel, theo thứ tự dòng."""
+    sheet, _ = read_export(response)
+    cells = sheet.iter_rows(min_row=HEADER_ROW + 1, min_col=len(HEADERS), max_col=len(HEADERS))
+    return [urlsplit(cell.hyperlink.target).path for (cell,) in cells]
+
+
+def test_cv_link_opens_cv_without_login(employer_client, api_client, make_job, make_application):
+    """Bấm link trong Excel mở tab mới chưa đăng nhập: trình duyệt hiện ngay file CV của đúng ứng viên đó."""
+    job = make_job()
+    an = make_application(job, full_name='Nguyễn Văn An')
+    cuc = make_application(job, full_name='Lê Thị Cúc')
+    Application.objects.filter(pk=an.pk).update(created_at=cuc.created_at - timedelta(days=1))  # dòng 1 là Cúc
+
+    cuc_link, an_link = cv_link_paths(employer_client.get(EXPORT))
+    inline = api_client.get(an_link)
+    attachment = api_client.get(an_link + '?download=1')
+
+    assert inline.status_code == 200
+    assert inline['Content-Type'] == 'application/pdf'
+    assert inline['Content-Disposition'].startswith('inline')  # trình duyệt hiện CV, không tải về
+    assert "filename*=utf-8''CV%20Nguy%E1%BB%85n" in inline['Content-Disposition']
+    assert b''.join(inline.streaming_content) == b'%PDF-1.4 test cv'
+    assert attachment['Content-Disposition'].startswith('attachment')
+    assert "filename*=utf-8''CV%20L%C3%AA" in api_client.get(cuc_link)['Content-Disposition']
+
+
+def test_cv_link_rejects_forged_or_expired_token(api_client, make_job, make_application, monkeypatch, settings):
+    application = make_application(make_job())
+    link = cv_links.path(application)
+    token = cv_links.make_token(application)
+
+    # Token bị sửa hoặc ký cho việc khác (salt khác): không hợp lệ
+    tampered = token[:-1] + ('A' if token[-1] != 'A' else 'B')
+    for bad in (tampered, signing.dumps(str(application.pk), salt='other'), 'abc'):
+        res = api_client.get(f'{CV_LINKS}{bad}/')
+        assert (res.status_code, res.data['detail']) == (404, 'Link xem CV không hợp lệ.')
+
+    # Quá CV_LINK_MAX_AGE_DAYS ngày kể từ lúc xuất file: hết hạn. Chỉ đổi đồng hồ của django.core.signing.
+    settings.CV_LINK_MAX_AGE_DAYS = 7
+    now = time.time()
+    monkeypatch.setattr(signing, 'time', SimpleNamespace(time=lambda: now + 6 * 24 * 3600))
+    assert api_client.get(link).status_code == 200
+    monkeypatch.setattr(signing, 'time', SimpleNamespace(time=lambda: now + 8 * 24 * 3600))
+    expired = api_client.get(link)
+    assert (expired.status_code, expired.data['code']) == (410, 'cv_link_expired')
+
+
+def test_cv_link_of_deleted_job_returns_404(api_client, make_job, make_application):
+    application = make_application(make_job())
+    link = cv_links.path(application)
+    application.job.soft_delete()
+
+    res = api_client.get(link)
+
+    assert (res.status_code, res.data['detail']) == (404, 'Hồ sơ không còn tồn tại.')
 
 
 def test_export_uses_list_filters_and_ordering(employer_client, make_job, make_application):
@@ -262,6 +336,9 @@ def test_export_uses_list_filters_and_ordering(employer_client, make_job, make_a
                                  'Trạng thái: Mới ứng tuyển, Đang sàng lọc · Từ khóa: cúc')
     assert sheet['A3'].value.startswith('Tổng số: 1 hồ sơ')
     assert export_filename(res) == f'Danh sách ứng viên - Backend (Python Django) - {timezone.localdate():%d-%m-%Y}.xlsx'
+    # Ký tự không hợp lệ trong tên file ("/") được thay bằng khoảng trắng
+    expected = f'Danh sách ứng viên - Backend (Python Django) - {timezone.localdate():%d-%m-%Y} '
+    assert export_filename(res).startswith(expected)
 
 
 def test_export_has_every_company_application_without_pagination(
@@ -279,7 +356,7 @@ def test_export_has_every_company_application_without_pagination(
     sheet, rows = read_export(res)
     assert [row['STT'] for row in rows] == list(range(1, 22))
     assert 'Ứng viên công ty khác' not in {row['Họ và tên'] for row in rows}
-    assert sheet.auto_filter.ref == f'A{HEADER_ROW}:O{HEADER_ROW + 21}'
+    assert sheet.auto_filter.ref == f'A{HEADER_ROW}:{get_column_letter(len(HEADERS))}{HEADER_ROW + 21}'
     assert sheet.freeze_panes == f'C{HEADER_ROW + 1}'
 
 
